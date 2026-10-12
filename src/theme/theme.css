@@ -1,0 +1,508 @@
+/* ==========================================================================
+   REACT NETWORK LAB VIEWER (RNLV) SCOPED DESIGN TOKENS & STYLES
+   All properties scoped strictly under --rnlv-* and .rnlv-root
+   Zero pollution of host environment.
+   ========================================================================== */
+
+.rnlv-root {
+  --rnlv-bg-primary: #0f172a;
+  --rnlv-bg-secondary: #1e293b;
+  --rnlv-bg-tertiary: #334155;
+  --rnlv-bg-canvas: #090d16;
+  --rnlv-bg-terminal: #07090e;
+
+  --rnlv-text-primary: #f8fafc;
+  --rnlv-text-secondary: #94a3b8;
+  --rnlv-text-muted: #64748b;
+  --rnlv-text-highlight: #38bdf8;
+  --rnlv-text-terminal: #4ade80;
+
+  --rnlv-border-subtle: #1e293b;
+  --rnlv-border-default: #334155;
+  --rnlv-border-accent: #4abdac;
+
+  /* Cisco Blue and accent */
+  --rnlv-accent-teal: #4abdac;
+  --rnlv-cisco-blue: #0284c7;
+  --rnlv-cisco-blue-hover: #0369a1;
+
+  /* Cable and Link Standard Colors */
+  --rnlv-cable-copper-straight: #38bdf8;
+  --rnlv-cable-copper-crossover: #a855f7;
+  --rnlv-cable-fiber: #f97316;
+  --rnlv-cable-serial: #ef4444;
+  --rnlv-cable-console: #06b6d4;
+  --rnlv-link-err-disabled: #dc2626;
+
+  /* Link status LED indicators */
+  --rnlv-led-up: #22c55e;
+  --rnlv-led-down: #ef4444;
+  --rnlv-led-err-disabled: #f43f5e;
+  --rnlv-led-negotiating: #eab308;
+
+  /* Simulation Highlights */
+  --rnlv-pulse-delivered: #22c55e;
+  --rnlv-pulse-dropped: #ef4444;
+
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 580px;
+  background-color: var(--rnlv-bg-primary);
+  color: var(--rnlv-text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 8px;
+  border: 1px solid var(--rnlv-border-default);
+  position: relative;
+}
+
+.rnlv-root *,
+.rnlv-root *::before,
+.rnlv-root *::after {
+  box-sizing: border-box;
+}
+
+/* Light Theme Override */
+.rnlv-root[data-theme='light'] {
+  --rnlv-bg-primary: #f8fafc;
+  --rnlv-bg-secondary: #f1f5f9;
+  --rnlv-bg-tertiary: #e2e8f0;
+  --rnlv-bg-canvas: #ffffff;
+  --rnlv-bg-terminal: #0f172a;
+
+  --rnlv-text-primary: #0f172a;
+  --rnlv-text-secondary: #475569;
+  --rnlv-text-muted: #94a3b8;
+  --rnlv-text-highlight: #0284c7;
+  --rnlv-text-terminal: #4ade80;
+
+  --rnlv-border-subtle: #e2e8f0;
+  --rnlv-border-default: #cbd5e1;
+  --rnlv-border-accent: #0d9488;
+
+  --rnlv-cable-copper-straight: #0284c7;
+  --rnlv-cable-copper-crossover: #7e22ce;
+  --rnlv-cable-fiber: #ea580c;
+  --rnlv-cable-serial: #dc2626;
+  --rnlv-cable-console: #0891b2;
+}
+
+/* Grid & Layout Structure */
+.rnlv-main-container {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+}
+
+.rnlv-canvas-pane {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  background-color: var(--rnlv-bg-canvas);
+  background-image: 
+    radial-gradient(circle, var(--rnlv-border-subtle) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.rnlv-inspector-pane {
+  width: 380px;
+  min-width: 320px;
+  max-width: 450px;
+  border-left: 1px solid var(--rnlv-border-default);
+  background-color: var(--rnlv-bg-secondary);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Simulation Top Control Bar */
+.rnlv-sim-bar {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--rnlv-bg-secondary);
+  border-bottom: 1px solid var(--rnlv-border-default);
+  padding: 10px 16px;
+  gap: 8px;
+}
+
+.rnlv-sim-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.rnlv-sim-title-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rnlv-sim-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 0;
+  color: var(--rnlv-text-primary);
+}
+
+.rnlv-sim-badge {
+  font-size: 0.75rem;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background-color: var(--rnlv-bg-tertiary);
+  color: var(--rnlv-accent-teal);
+  font-weight: 500;
+}
+
+.rnlv-sim-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rnlv-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 0.825rem;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid var(--rnlv-border-default);
+  background-color: var(--rnlv-bg-tertiary);
+  color: var(--rnlv-text-primary);
+  transition: all 0.15s ease;
+}
+
+.rnlv-btn:hover:not(:disabled) {
+  background-color: var(--rnlv-border-default);
+  border-color: var(--rnlv-border-accent);
+}
+
+.rnlv-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.rnlv-btn-primary {
+  background-color: var(--rnlv-cisco-blue);
+  border-color: var(--rnlv-cisco-blue);
+  color: #ffffff;
+}
+
+.rnlv-btn-primary:hover:not(:disabled) {
+  background-color: var(--rnlv-cisco-blue-hover);
+}
+
+.rnlv-sim-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background-color: var(--rnlv-bg-primary);
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--rnlv-border-subtle);
+  font-size: 0.85rem;
+}
+
+.rnlv-sim-banner-text {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--rnlv-text-secondary);
+}
+
+.rnlv-sim-banner-highlight {
+  color: var(--rnlv-text-highlight);
+  font-weight: 600;
+}
+
+/* Device Nodes */
+.rnlv-device-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  user-select: none;
+  z-index: 10;
+  transition: transform 0.15s ease;
+}
+
+.rnlv-device-node:hover {
+  transform: translate(-50%, -50%) scale(1.08);
+}
+
+.rnlv-device-node.selected .rnlv-device-icon-wrapper {
+  box-shadow: 0 0 0 3px var(--rnlv-accent-teal), 0 0 16px rgba(74, 189, 172, 0.4);
+}
+
+.rnlv-device-icon-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  border-radius: 12px;
+  background-color: var(--rnlv-bg-secondary);
+  border: 1px solid var(--rnlv-border-default);
+  color: var(--rnlv-cisco-blue);
+  transition: all 0.2s ease;
+}
+
+.rnlv-device-label {
+  margin-top: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--rnlv-text-primary);
+  background-color: rgba(15, 23, 42, 0.85);
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--rnlv-border-subtle);
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Link Cable Lines & SVG Overlay */
+.rnlv-cable-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.rnlv-cable-path {
+  fill: none;
+  stroke-width: 2.5;
+  transition: stroke 0.3s ease;
+}
+
+.rnlv-cable-copper-straight {
+  stroke: var(--rnlv-cable-copper-straight);
+}
+
+.rnlv-cable-copper-crossover {
+  stroke: var(--rnlv-cable-copper-crossover);
+  stroke-dasharray: 6 4;
+}
+
+.rnlv-cable-fiber {
+  stroke: var(--rnlv-cable-fiber);
+}
+
+.rnlv-cable-serial {
+  stroke: var(--rnlv-cable-serial);
+  stroke-width: 3;
+}
+
+.rnlv-cable-console {
+  stroke: var(--rnlv-cable-console);
+  stroke-dasharray: 4 2;
+}
+
+.rnlv-cable-err-disabled {
+  stroke: var(--rnlv-link-err-disabled) !important;
+  stroke-dasharray: 5 3 !important;
+  stroke-width: 3.5 !important;
+  animation: rnlv-pulse-blink 1.5s infinite;
+}
+
+@keyframes rnlv-pulse-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+/* Link Port & Standard Badges */
+.rnlv-port-badge {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10px;
+  fill: var(--rnlv-text-secondary);
+  font-weight: 600;
+}
+
+.rnlv-standard-badge {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  fill: var(--rnlv-accent-teal);
+}
+
+/* Link LED Dots */
+.rnlv-link-led {
+  stroke-width: 1;
+  stroke: #ffffff;
+}
+
+.rnlv-led-up {
+  fill: var(--rnlv-led-up);
+}
+
+.rnlv-led-down {
+  fill: var(--rnlv-led-down);
+}
+
+.rnlv-led-err-disabled {
+  fill: var(--rnlv-led-err-disabled);
+}
+
+.rnlv-led-negotiating {
+  fill: var(--rnlv-led-negotiating);
+}
+
+/* Simulation Packet Animation Pulse */
+.rnlv-packet-pulse {
+  fill: var(--rnlv-accent-teal);
+  filter: drop-shadow(0 0 6px var(--rnlv-accent-teal));
+}
+
+.rnlv-packet-text {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  fill: #ffffff;
+}
+
+/* Device Inspector */
+.rnlv-inspector-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--rnlv-border-default);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.rnlv-inspector-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rnlv-inspector-body {
+  padding: 16px;
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rnlv-empty-inspector {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--rnlv-text-muted);
+  font-size: 0.85rem;
+  text-align: center;
+  padding: 24px;
+}
+
+.rnlv-terminal-viewer {
+  background-color: var(--rnlv-bg-terminal);
+  border: 1px solid var(--rnlv-border-default);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.rnlv-terminal-titlebar {
+  background-color: #020617;
+  padding: 6px 12px;
+  font-family: ui-monospace, monospace;
+  font-size: 0.75rem;
+  color: var(--rnlv-text-muted);
+  border-bottom: 1px solid var(--rnlv-border-default);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rnlv-terminal-pre {
+  margin: 0;
+  padding: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8rem;
+  color: var(--rnlv-text-terminal);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+/* Syslog panel */
+.rnlv-syslog-panel {
+  background-color: var(--rnlv-bg-primary);
+  border: 1px solid var(--rnlv-border-default);
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+
+.rnlv-syslog-heading {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--rnlv-text-muted);
+  margin-bottom: 6px;
+}
+
+.rnlv-syslog-entry {
+  font-family: ui-monospace, monospace;
+  font-size: 0.75rem;
+  color: #fbbf24;
+  margin-bottom: 4px;
+}
+
+/* Error Display Diagnostic Panel */
+.rnlv-error-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  height: 100%;
+  background-color: var(--rnlv-bg-primary);
+  text-align: center;
+}
+
+.rnlv-error-card {
+  max-width: 540px;
+  background-color: #450a0a;
+  border: 1px solid #dc2626;
+  border-radius: 8px;
+  padding: 24px;
+  color: #fecaca;
+  text-align: left;
+}
+
+.rnlv-error-header {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #f87171;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rnlv-error-message {
+  font-family: ui-monospace, monospace;
+  font-size: 0.85rem;
+  background-color: rgba(0, 0, 0, 0.4);
+  padding: 10px;
+  border-radius: 4px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

@@ -1,0 +1,123 @@
+import React from 'react';
+import { SimulationStep } from '../types';
+import { Play, RotateCcw, Download, ChevronRight, Activity } from 'lucide-react';
+
+interface SimulationBarProps {
+  title: string;
+  description?: string;
+  downloadUrl?: string;
+  steps?: SimulationStep[];
+  currentStepIndex: number; // -1 if not started
+  onStepNext: () => void;
+  onReset: () => void;
+}
+
+export const SimulationBar: React.FC<SimulationBarProps> = ({
+  title,
+  description,
+  downloadUrl,
+  steps = [],
+  currentStepIndex,
+  onStepNext,
+  onReset
+}) => {
+  const hasSteps = steps.length > 0;
+  const isFinished = hasSteps && currentStepIndex >= steps.length - 1;
+  const currentStep = hasSteps && currentStepIndex >= 0 ? steps[currentStepIndex] : null;
+
+  return (
+    <header className="rnlv-sim-bar" data-testid="simulation-bar">
+      <div className="rnlv-sim-header">
+        <div className="rnlv-sim-title-group">
+          <Activity size={20} color="var(--rnlv-accent-teal)" />
+          <h2 className="rnlv-sim-title">{title}</h2>
+          {description && (
+            <span style={{ fontSize: '0.8rem', color: 'var(--rnlv-text-muted)' }}>
+              {description}
+            </span>
+          )}
+        </div>
+
+        <div className="rnlv-sim-controls">
+          {downloadUrl && (
+            <a
+              href={downloadUrl}
+              download
+              className="rnlv-btn"
+              data-testid="download-pkt-btn"
+              title="Download Cisco Packet Tracer (.pkt) file"
+            >
+              <Download size={14} />
+              <span>Download .PKT</span>
+            </a>
+          )}
+
+          <button
+            type="button"
+            className="rnlv-btn"
+            onClick={onReset}
+            data-testid="reset-btn"
+            disabled={currentStepIndex === -1}
+          >
+            <RotateCcw size={14} />
+            <span>Reset</span>
+          </button>
+
+          <button
+            type="button"
+            className="rnlv-btn rnlv-btn-primary"
+            onClick={onStepNext}
+            data-testid="play-step-btn"
+            disabled={!hasSteps || isFinished}
+          >
+            {currentStepIndex === -1 ? (
+              <>
+                <Play size={14} />
+                <span>Start Simulation</span>
+              </>
+            ) : (
+              <>
+                <ChevronRight size={14} />
+                <span>Next Step ({currentStepIndex + 1}/{steps.length})</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* Step explanation banner */}
+      {hasSteps && (
+        <div className="rnlv-sim-banner" data-testid="sim-banner">
+          <div className="rnlv-sim-banner-text">
+            {currentStep ? (
+              <>
+                <span className="rnlv-sim-banner-highlight">
+                  Step {currentStep.step}: {currentStep.title}
+                </span>
+                <span>—</span>
+                <span>{currentStep.explanation}</span>
+              </>
+            ) : (
+              <span>Simulation Ready. Click "Start Simulation" to step through network packet events.</span>
+            )}
+          </div>
+
+          {currentStep && (
+            <span
+              className="rnlv-sim-badge"
+              style={{
+                backgroundColor:
+                  currentStep.result === 'delivered' ? 'rgba(34, 197, 94, 0.2)' : 'rgba(239, 68, 68, 0.2)',
+                color:
+                  currentStep.result === 'delivered' ? 'var(--rnlv-led-up)' : 'var(--rnlv-led-down)'
+              }}
+              data-testid="step-result-badge"
+            >
+              {currentStep.result.toUpperCase()}
+            </span>
+          )}
+        </div>
+      )}
+    </header>
+  );
+};

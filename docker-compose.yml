@@ -1,0 +1,13 @@
+services:
+  react-network-lab-viewer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: react-network-lab-viewer-dev
+    ports:
+      - "5173:5173"
+    volumes:
+      - .:/app
+      - /app/node_modules
+    environment:
+      - NODE_ENV=development
