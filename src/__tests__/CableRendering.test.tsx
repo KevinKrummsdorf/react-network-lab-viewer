@@ -89,4 +89,25 @@ describe('TopologyCanvas Cable & Badge Rendering', () => {
     const errDisabledLed = screen.getByTestId('led-src-link-copper');
     expect(errDisabledLed).toHaveClass('rnlv-led-err-disabled');
   });
+
+  it('renders standard and port badges with compact font sizes and background pills', () => {
+    render(
+      <TopologyCanvas
+        devices={devices}
+        links={links}
+        selectedDevice={null}
+        onSelectDevice={() => {}}
+      />
+    );
+
+    const portBadge = screen.getByTestId('port-src-link-fiber');
+    expect(portBadge).toHaveStyle({ fontSize: '8.5px', fontWeight: '500' });
+
+    const standardBadge = screen.getByTestId('standard-badge-link-fiber');
+    const pill = standardBadge.querySelector('rect');
+    expect(pill).toHaveClass('rnlv-badge-pill');
+    expect(pill).toHaveAttribute('rx', '3');
+    expect(pill).toHaveAttribute('ry', '3');
+  });
 });
+

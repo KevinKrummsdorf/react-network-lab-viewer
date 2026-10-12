@@ -12,7 +12,8 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
   className = '',
   theme = 'dark',
   onStepChange,
-  onDeviceSelect
+  onDeviceSelect,
+  onDeviceMove
 }) => {
   // Parse input scenario
   const parseResult = useMemo(() => parseLabScenario(scenario), [scenario]);
@@ -21,6 +22,7 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
   const [selectedDevice, setSelectedDevice] = useState<NetworkDevice | null>(null);
   const [linkStatusOverrides, setLinkStatusOverrides] = useState<Record<string, LinkStatus>>({});
   const [syslogs, setSyslogs] = useState<Array<{ deviceId: string; message: string }>>([]);
+  const [devicePositions, setDevicePositions] = useState<Record<string, { x: number; y: number }>>({});
 
   // Reset internal state if scenario input changes
   useEffect(() => {
@@ -28,12 +30,23 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
     setSelectedDevice(null);
     setLinkStatusOverrides({});
     setSyslogs([]);
+    setDevicePositions({});
   }, [scenario]);
 
   const handleDeviceSelect = (device: NetworkDevice) => {
     setSelectedDevice(device);
     if (onDeviceSelect) {
       onDeviceSelect(device);
+    }
+  };
+
+  const handleDeviceMove = (deviceId: string, x: number, y: number) => {
+    setDevicePositions((prev) => ({
+      ...prev,
+      [deviceId]: { x, y }
+    }));
+    if (onDeviceMove) {
+      onDeviceMove(deviceId, x, y);
     }
   };
 
@@ -47,6 +60,24 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
 
   const labData = parseResult.data;
   const steps = labData.steps || [];
+
+  // Merge live dragged positions into devices
+  const currentDevices = useMemo(() => {
+    return labData.devices.map((device) => {
+      const pos = devicePositions[device.id];
+      if (pos) {
+        return { ...device, x: pos.x, y: pos.y };
+      }
+      return device;
+    });
+  }, [labData.devices, devicePositions]);
+
+  // Keep selectedDevice in sync with updated coordinates
+  const currentSelectedDevice = useMemo(() => {
+    if (!selectedDevice) return null;
+    const found = currentDevices.find((d) => d.id === selectedDevice.id);
+    return found || selectedDevice;
+  }, [currentDevices, selectedDevice]);
 
   const handleStepNext = () => {
     const nextIndex = currentStepIndex + 1;
@@ -104,16 +135,17 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
 
       <div className="rnlv-main-container">
         <TopologyCanvas
-          devices={labData.devices}
+          devices={currentDevices}
           links={labData.links}
-          selectedDevice={selectedDevice}
+          selectedDevice={currentSelectedDevice}
           onSelectDevice={handleDeviceSelect}
+          onDeviceMove={handleDeviceMove}
           activeStep={activeStep}
           linkStatusOverrides={linkStatusOverrides}
         />
 
         <DeviceInspector
-          device={selectedDevice}
+          device={currentSelectedDevice}
           syslogs={syslogs}
         />
       </div>

@@ -229,14 +229,21 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  cursor: pointer;
+  cursor: grab;
   user-select: none;
+  touch-action: none;
   z-index: 10;
-  transition: transform 0.15s ease;
+  transition: transform 0.1s ease;
 }
 
-.rnlv-device-node:hover {
-  transform: translate(-50%, -50%) scale(1.08);
+.rnlv-device-node:active,
+.rnlv-device-node.dragging {
+  cursor: grabbing;
+  z-index: 20;
+}
+
+.rnlv-device-node:hover:not(.dragging) {
+  transform: translate(-50%, -50%) scale(1.05);
 }
 
 .rnlv-device-node.selected .rnlv-device-icon-wrapper {
@@ -256,12 +263,12 @@
 }
 
 .rnlv-device-label {
-  margin-top: 6px;
-  font-size: 0.75rem;
+  margin-top: 4px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--rnlv-text-primary);
   background-color: rgba(15, 23, 42, 0.85);
-  padding: 2px 8px;
+  padding: 2px 6px;
   border-radius: 4px;
   border: 1px solid var(--rnlv-border-subtle);
   text-align: center;
@@ -323,16 +330,27 @@
 /* Link Port & Standard Badges */
 .rnlv-port-badge {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 10px;
+  font-size: 8.5px;
   fill: var(--rnlv-text-secondary);
-  font-weight: 600;
+  font-weight: 500;
+  user-select: none;
+  pointer-events: none;
 }
 
 .rnlv-standard-badge {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 10px;
-  font-weight: 700;
+  font-size: 9px;
+  font-weight: 600;
   fill: var(--rnlv-accent-teal);
+  user-select: none;
+  pointer-events: none;
+}
+
+.rnlv-badge-pill {
+  fill: rgba(15, 23, 42, 0.75);
+  stroke: var(--rnlv-border-default);
+  stroke-width: 0.8;
+  pointer-events: none;
 }
 
 /* Link LED Dots */

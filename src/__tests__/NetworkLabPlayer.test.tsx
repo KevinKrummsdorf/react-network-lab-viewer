@@ -61,4 +61,36 @@ describe('NetworkLabPlayer Component Integration', () => {
     expect(screen.getByTestId('device-inspector-name')).toHaveTextContent('Edge-Router');
     expect(screen.getByText(/interface GigabitEthernet0\/0\/0/)).toBeInTheDocument();
   });
+
+  it('supports node dragging and updates position', () => {
+    const onDeviceMove = vi.fn();
+    render(<NetworkLabPlayer scenario={scenarioObj} onDeviceMove={onDeviceMove} />);
+
+    const canvas = screen.getByTestId('topology-canvas');
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      width: 1000,
+      height: 800,
+      top: 0,
+      left: 0,
+      bottom: 800,
+      right: 1000,
+      x: 0,
+      y: 0,
+      toJSON: () => {}
+    });
+
+    const r1Node = screen.getByTestId('device-node-r1');
+
+    // Start drag
+    fireEvent(r1Node, new MouseEvent('pointerdown', { button: 0, clientX: 300, clientY: 320, bubbles: true }));
+
+    // Move pointer on canvas or node
+    fireEvent(r1Node, new MouseEvent('pointermove', { clientX: 400, clientY: 400, bubbles: true }));
+
+    expect(onDeviceMove).toHaveBeenCalledWith('r1', expect.any(Number), expect.any(Number));
+
+    // End drag
+    fireEvent(r1Node, new MouseEvent('pointerup', { bubbles: true }));
+  });
 });
+

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef, useState, useCallback, useEffect } from 'react';
 import { NetworkDevice, NetworkLink, SimulationStep, DeviceType } from '../types';
 import {
   CiscoRouter,
@@ -14,6 +14,7 @@ interface TopologyCanvasProps {
   links: NetworkLink[];
   selectedDevice: NetworkDevice | null;
   onSelectDevice: (device: NetworkDevice) => void;
+  onDeviceMove?: (deviceId: string, x: number, y: number) => void;
   activeStep?: SimulationStep;
   linkStatusOverrides?: Record<string, 'up' | 'down' | 'err-disabled' | 'negotiating'>;
 }
@@ -23,9 +24,29 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
   links,
   selectedDevice,
   onSelectDevice,
+  onDeviceMove,
   activeStep,
   linkStatusOverrides = {}
 }) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // Dragging state
+  const [draggingDeviceId, setDraggingDeviceId] = useState<string | null>(null);
+  const draggingDeviceIdRef = useRef<string | null>(null);
+  const dragStartRef = useRef<{
+    startX: number;
+    startY: number;
+    initialDevX: number;
+    initialDevY: number;
+    hasMoved: boolean;
+  }>({
+    startX: 0,
+    startY: 0,
+    initialDevX: 0,
+    initialDevY: 0,
+    hasMoved: false
+  });
+
   // Map of device IDs to device object for rapid link lookup
   const deviceMap = useMemo(() => {
     const map = new Map<string, NetworkDevice>();
@@ -52,12 +73,162 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
     }
   };
 
+  const handlePointerDown = (
+    e: React.PointerEvent | React.MouseEvent,
+    device: NetworkDevice
+  ) => {
+    if (e.button !== 0) return; // only left click
+
+    // Attempt pointer capture if supported
+    if (
+      'pointerId' in e &&
+      e.currentTarget &&
+      typeof (e.currentTarget as HTMLElement).setPointerCapture === 'function'
+    ) {
+      try {
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      } catch {
+        // safe ignore in environments where pointerId is not active
+      }
+    }
+
+    const clientX = e.clientX !== undefined ? e.clientX : (e.pageX || 0);
+    const clientY = e.clientY !== undefined ? e.clientY : (e.pageY || 0);
+
+    draggingDeviceIdRef.current = device.id;
+    setDraggingDeviceId(device.id);
+    dragStartRef.current = {
+      startX: clientX,
+      startY: clientY,
+      initialDevX: device.x,
+      initialDevY: device.y,
+      hasMoved: false
+    };
+  };
+
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent | React.MouseEvent) => {
+      const activeId = draggingDeviceIdRef.current;
+      if (!activeId || !containerRef.current) return;
+
+      const rect = containerRef.current.getBoundingClientRect();
+      const rectWidth = rect.width || 1000;
+      const rectHeight = rect.height || 800;
+
+      const clientX = e.clientX !== undefined ? e.clientX : (e.pageX || 0);
+      const clientY = e.clientY !== undefined ? e.clientY : (e.pageY || 0);
+
+      const deltaXPixels = clientX - dragStartRef.current.startX;
+      const deltaYPixels = clientY - dragStartRef.current.startY;
+
+      if (Math.abs(deltaXPixels) > 1 || Math.abs(deltaYPixels) > 1) {
+        dragStartRef.current.hasMoved = true;
+      }
+
+      const deltaXPercent = (deltaXPixels / rectWidth) * 100;
+      const deltaYPercent = (deltaYPixels / rectHeight) * 100;
+
+      // Clamp between 5% and 95%
+      const newX = Math.max(5, Math.min(95, dragStartRef.current.initialDevX + deltaXPercent));
+      const newY = Math.max(5, Math.min(95, dragStartRef.current.initialDevY + deltaYPercent));
+
+      if (onDeviceMove) {
+        onDeviceMove(activeId, Math.round(newX * 10) / 10, Math.round(newY * 10) / 10);
+      }
+    },
+    [onDeviceMove]
+  );
+
+  const handlePointerUp = (
+    e: React.PointerEvent | React.MouseEvent,
+    device: NetworkDevice
+  ) => {
+    if (draggingDeviceIdRef.current !== device.id) return;
+    if (
+      'pointerId' in e &&
+      e.currentTarget &&
+      typeof (e.currentTarget as HTMLElement).releasePointerCapture === 'function'
+    ) {
+      try {
+        (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+    }
+
+    const hadMoved = dragStartRef.current.hasMoved;
+    draggingDeviceIdRef.current = null;
+    setDraggingDeviceId(null);
+
+    // If it was a click without significant movement, select the device
+    if (!hadMoved) {
+      onSelectDevice(device);
+    }
+  };
+
+  // Global drag listener on window for completely seamless dragging even outside container
+  useEffect(() => {
+    const handleGlobalPointerMove = (e: MouseEvent | PointerEvent) => {
+      const activeId = draggingDeviceIdRef.current;
+      if (!activeId || !containerRef.current) return;
+
+      const rect = containerRef.current.getBoundingClientRect();
+      const rectWidth = rect.width || 1000;
+      const rectHeight = rect.height || 800;
+
+      const clientX = e.clientX !== undefined ? e.clientX : (e.pageX || 0);
+      const clientY = e.clientY !== undefined ? e.clientY : (e.pageY || 0);
+
+      const deltaXPixels = clientX - dragStartRef.current.startX;
+      const deltaYPixels = clientY - dragStartRef.current.startY;
+
+      if (Math.abs(deltaXPixels) > 1 || Math.abs(deltaYPixels) > 1) {
+        dragStartRef.current.hasMoved = true;
+      }
+
+      const deltaXPercent = (deltaXPixels / rectWidth) * 100;
+      const deltaYPercent = (deltaYPixels / rectHeight) * 100;
+
+      // Clamp between 5% and 95%
+      const newX = Math.max(5, Math.min(95, dragStartRef.current.initialDevX + deltaXPercent));
+      const newY = Math.max(5, Math.min(95, dragStartRef.current.initialDevY + deltaYPercent));
+
+      if (onDeviceMove) {
+        onDeviceMove(activeId, Math.round(newX * 10) / 10, Math.round(newY * 10) / 10);
+      }
+    };
+
+    const handleGlobalPointerUp = () => {
+      if (draggingDeviceIdRef.current) {
+        draggingDeviceIdRef.current = null;
+        setDraggingDeviceId(null);
+      }
+    };
+
+    window.addEventListener('pointermove', handleGlobalPointerMove);
+    window.addEventListener('mousemove', handleGlobalPointerMove);
+    window.addEventListener('pointerup', handleGlobalPointerUp);
+    window.addEventListener('mouseup', handleGlobalPointerUp);
+    return () => {
+      window.removeEventListener('pointermove', handleGlobalPointerMove);
+      window.removeEventListener('mousemove', handleGlobalPointerMove);
+      window.removeEventListener('pointerup', handleGlobalPointerUp);
+      window.removeEventListener('mouseup', handleGlobalPointerUp);
+    };
+  }, [onDeviceMove]);
+
   return (
-    <div className="rnlv-canvas-pane" data-testid="topology-canvas">
+    <div
+      ref={containerRef}
+      className="rnlv-canvas-pane"
+      data-testid="topology-canvas"
+      onPointerMove={handlePointerMove}
+      onMouseMove={handlePointerMove}
+    >
       {/* Dynamic SVG Cable Overlay Layer */}
       <svg
         className="rnlv-cable-svg"
-        viewBox="0 0 100 100"
+        viewBox="0 0 1000 1000"
         preserveAspectRatio="none"
         data-testid="cables-svg"
       >
@@ -69,11 +240,11 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
           const currentStatus = linkStatusOverrides[link.id] || link.status || 'up';
           const isErrDisabled = currentStatus === 'err-disabled';
 
-          // Coordinates in percentage space (0 to 100)
-          const x1 = src.x;
-          const y1 = src.y;
-          const x2 = tgt.x;
-          const y2 = tgt.y;
+          // Coordinates scaled to 1000x1000 coordinate space
+          const x1 = src.x * 10;
+          const y1 = src.y * 10;
+          const x2 = tgt.x * 10;
+          const y2 = tgt.y * 10;
 
           // Cable CSS class
           const cableTypeClass = `rnlv-cable-${link.cableType}`;
@@ -99,6 +270,10 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
           const ledTgtX = x1 + dx * 0.92;
           const ledTgtY = y1 + dy * 0.92;
 
+          // Standard badge width estimate based on string length
+          const badgeText = link.standard || '';
+          const badgeWidth = Math.max(50, badgeText.length * 6.5 + 16);
+
           return (
             <g key={link.id} data-testid={`link-group-${link.id}`}>
               {/* Cable Line */}
@@ -116,62 +291,98 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
               <circle
                 cx={ledSrcX}
                 cy={ledSrcY}
-                r="1.2"
+                r="4.5"
                 className={`rnlv-link-led rnlv-led-${currentStatus}`}
                 data-testid={`led-src-${link.id}`}
               />
               <circle
                 cx={ledTgtX}
                 cy={ledTgtY}
-                r="1.2"
+                r="4.5"
                 className={`rnlv-link-led rnlv-led-${currentStatus}`}
                 data-testid={`led-tgt-${link.id}`}
               />
 
-              {/* Source Port Badge */}
+              {/* Source Port Badge with background pill */}
               {link.sourcePort && (
-                <text
-                  x={srcPortX}
-                  y={srcPortY - 1.5}
-                  textAnchor="middle"
-                  className="rnlv-port-badge"
-                  data-testid={`port-src-${link.id}`}
-                >
-                  {link.sourcePort}
-                </text>
+                <g data-testid={`port-src-group-${link.id}`}>
+                  <rect
+                    x={srcPortX - (link.sourcePort.length * 3.5 + 5)}
+                    y={srcPortY - 18}
+                    width={link.sourcePort.length * 7 + 10}
+                    height="14"
+                    rx="3"
+                    ry="3"
+                    className="rnlv-badge-pill"
+                  />
+                  <text
+                    x={srcPortX}
+                    y={srcPortY - 8}
+                    textAnchor="middle"
+                    className="rnlv-port-badge"
+                    style={{
+                      fontSize: '8.5px',
+                      fontWeight: 500,
+                      fontFamily: 'monospace'
+                    }}
+                    data-testid={`port-src-${link.id}`}
+                  >
+                    {link.sourcePort}
+                  </text>
+                </g>
               )}
 
-              {/* Target Port Badge */}
+              {/* Target Port Badge with background pill */}
               {link.targetPort && (
-                <text
-                  x={tgtPortX}
-                  y={tgtPortY - 1.5}
-                  textAnchor="middle"
-                  className="rnlv-port-badge"
-                  data-testid={`port-tgt-${link.id}`}
-                >
-                  {link.targetPort}
-                </text>
+                <g data-testid={`port-tgt-group-${link.id}`}>
+                  <rect
+                    x={tgtPortX - (link.targetPort.length * 3.5 + 5)}
+                    y={tgtPortY - 18}
+                    width={link.targetPort.length * 7 + 10}
+                    height="14"
+                    rx="3"
+                    ry="3"
+                    className="rnlv-badge-pill"
+                  />
+                  <text
+                    x={tgtPortX}
+                    y={tgtPortY - 8}
+                    textAnchor="middle"
+                    className="rnlv-port-badge"
+                    style={{
+                      fontSize: '8.5px',
+                      fontWeight: 500,
+                      fontFamily: 'monospace'
+                    }}
+                    data-testid={`port-tgt-${link.id}`}
+                  >
+                    {link.targetPort}
+                  </text>
+                </g>
               )}
 
-              {/* Link Standard Badge */}
+              {/* Link Standard Badge with background pill */}
               {link.standard && (
                 <g data-testid={`standard-badge-${link.id}`}>
                   <rect
-                    x={midX - 5}
-                    y={midY - 2.5}
-                    width="10"
-                    height="4"
-                    rx="1"
-                    fill="var(--rnlv-bg-primary)"
-                    stroke="var(--rnlv-border-default)"
-                    strokeWidth="0.5"
+                    x={midX - badgeWidth / 2}
+                    y={midY - 9}
+                    width={badgeWidth}
+                    height="16"
+                    rx="3"
+                    ry="3"
+                    className="rnlv-badge-pill"
                   />
                   <text
                     x={midX}
-                    y={midY + 0.6}
+                    y={midY + 3}
                     textAnchor="middle"
                     className="rnlv-standard-badge"
+                    style={{
+                      fontSize: '9px',
+                      fontWeight: 600,
+                      fontFamily: 'monospace'
+                    }}
                   >
                     {link.standard}
                   </text>
@@ -188,25 +399,40 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
             const tgt = deviceMap.get(activeStep.target);
             if (!src || !tgt) return null;
 
-            // Packet midway point
-            const px = (src.x + tgt.x) / 2;
-            const py = (src.y + tgt.y) / 2;
+            // Packet midway point in 1000x1000 coordinate space
+            const px = ((src.x + tgt.x) / 2) * 10;
+            const py = ((src.y + tgt.y) / 2) * 10;
             const isDropped = activeStep.result === 'dropped';
+            const packetTextWidth = activeStep.packetLabel.length * 7 + 14;
 
             return (
               <g data-testid="active-packet-pulse">
                 <circle
                   cx={px}
                   cy={py}
-                  r="3.5"
+                  r="8"
                   className={`rnlv-packet-pulse ${isDropped ? 'rnlv-led-dropped' : ''}`}
                   fill={isDropped ? 'var(--rnlv-pulse-dropped)' : 'var(--rnlv-accent-teal)'}
                 />
+                <rect
+                  x={px - packetTextWidth / 2}
+                  y={py - 24}
+                  width={packetTextWidth}
+                  height="16"
+                  rx="3"
+                  ry="3"
+                  className="rnlv-badge-pill"
+                />
                 <text
                   x={px}
-                  y={py - 4}
+                  y={py - 12}
                   textAnchor="middle"
                   className="rnlv-packet-text"
+                  style={{
+                    fontSize: '9px',
+                    fontWeight: 600,
+                    fontFamily: 'monospace'
+                  }}
                 >
                   {activeStep.packetLabel}
                 </text>
@@ -219,16 +445,27 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
       {/* Interactive Device Nodes */}
       {devices.map((device) => {
         const isSelected = selectedDevice?.id === device.id;
+        const isDragging = draggingDeviceId === device.id;
 
         return (
           <div
             key={device.id}
-            className={`rnlv-device-node ${isSelected ? 'selected' : ''}`}
+            className={`rnlv-device-node ${isSelected ? 'selected' : ''} ${isDragging ? 'dragging' : ''}`}
             style={{
               left: `${device.x}%`,
               top: `${device.y}%`
             }}
-            onClick={() => onSelectDevice(device)}
+            onPointerDown={(e) => handlePointerDown(e, device)}
+            onPointerUp={(e) => handlePointerUp(e, device)}
+            onPointerMove={handlePointerMove}
+            onMouseDown={(e) => handlePointerDown(e, device)}
+            onMouseUp={(e) => handlePointerUp(e, device)}
+            onMouseMove={handlePointerMove}
+            onClick={() => {
+              if (!dragStartRef.current.hasMoved) {
+                onSelectDevice(device);
+              }
+            }}
             data-testid={`device-node-${device.id}`}
             role="button"
             tabIndex={0}

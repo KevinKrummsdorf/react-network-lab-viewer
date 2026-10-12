@@ -88,4 +88,5 @@ export interface NetworkLabPlayerProps {
   theme?: 'dark' | 'light';
   onStepChange?: (currentStepIndex: number) => void;
   onDeviceSelect?: (device: NetworkDevice | null) => void;
+  onDeviceMove?: (deviceId: string, x: number, y: number) => void;
 }

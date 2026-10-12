@@ -37,6 +37,10 @@ export default defineConfig(({ command }) => {
             react: 'React',
             'react-dom': 'ReactDOM',
           },
+          assetFileNames: (assetInfo) => {
+            if (assetInfo.name?.endsWith('.css')) return 'style.css';
+            return assetInfo.name || 'assets/[name]-[hash][extname]';
+          },
         },
       },
     },
