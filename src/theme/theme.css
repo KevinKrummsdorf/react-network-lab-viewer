@@ -123,13 +123,53 @@
 }
 
 .rnlv-inspector-pane {
-  width: 480px;
-  min-width: 400px;
-  max-width: 600px;
+  min-width: 320px;
+  max-width: 850px;
   border-left: 1px solid var(--rnlv-border-default);
   background-color: var(--rnlv-bg-secondary);
   display: flex;
   flex-direction: column;
+  position: relative;
+}
+
+/* Draggable Splitter Handle */
+.rnlv-resizer-handle {
+  width: 6px;
+  margin-left: -3px;
+  margin-right: -3px;
+  cursor: col-resize;
+  background-color: transparent;
+  position: relative;
+  z-index: 30;
+  user-select: none;
+  touch-action: none;
+  transition: background-color 0.15s ease;
+}
+
+.rnlv-resizer-handle::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 2px;
+  height: 24px;
+  border-radius: 1px;
+  background-color: var(--rnlv-border-default);
+  transition: all 0.15s ease;
+}
+
+.rnlv-resizer-handle:hover,
+.rnlv-resizer-handle.is-resizing {
+  background-color: rgba(56, 189, 248, 0.2);
+}
+
+.rnlv-resizer-handle:hover::after,
+.rnlv-resizer-handle.is-resizing::after {
+  background-color: var(--rnlv-accent-teal);
+  height: 36px;
+  width: 3px;
+  box-shadow: 0 0 6px var(--rnlv-accent-teal);
 }
 
 /* Simulation Top Control Bar */

@@ -34,6 +34,12 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(externalPlaybackSpeed || 1);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [language, setLanguage] = useState<SupportedLanguage>(externalLanguage || 'en');
+  const [inspectorWidth, setInspectorWidth] = useState<number>(480);
+  const [isResizing, setIsResizing] = useState<boolean>(false);
+
+  const isResizingRef = useRef<boolean>(false);
+  const startXRef = useRef<number>(0);
+  const startWidthRef = useRef<number>(480);
 
   // Sync external language if provided
   useEffect(() => {
@@ -48,6 +54,45 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
       externalOnLanguageChange(newLang);
     }
   }, [externalOnLanguageChange]);
+
+  // Resizing logic for CLI Inspector pane
+  const handleResizerPointerDown = useCallback((e: React.PointerEvent | React.MouseEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    isResizingRef.current = true;
+    setIsResizing(true);
+    startXRef.current = e.clientX;
+    startWidthRef.current = inspectorWidth;
+  }, [inspectorWidth]);
+
+  useEffect(() => {
+    const handlePointerMove = (e: MouseEvent | PointerEvent) => {
+      if (!isResizingRef.current) return;
+      // Moving left increases inspector width; moving right decreases it
+      const deltaX = startXRef.current - e.clientX;
+      const newWidth = Math.max(300, Math.min(850, startWidthRef.current + deltaX));
+      setInspectorWidth(newWidth);
+    };
+
+    const handlePointerUp = () => {
+      if (isResizingRef.current) {
+        isResizingRef.current = false;
+        setIsResizing(false);
+      }
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('mousemove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('mouseup', handlePointerUp);
+
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('mousemove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('mouseup', handlePointerUp);
+    };
+  }, []);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const animFrameIdRef = useRef<number | null>(null);
@@ -289,10 +334,25 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
           isPacketAnimating={isAnimating}
         />
 
+        {/* Interactive Splitter Handle for Resizing CLI Inspector */}
+        <div
+          className={`rnlv-resizer-handle ${isResizing ? 'is-resizing' : ''}`}
+          onMouseDown={handleResizerPointerDown}
+          onPointerDown={handleResizerPointerDown}
+          data-testid="inspector-resizer"
+          title="Drag to resize inspector width"
+          role="separator"
+          aria-orientation="vertical"
+          aria-valuenow={inspectorWidth}
+          aria-valuemin={300}
+          aria-valuemax={850}
+        />
+
         <DeviceInspector
           device={currentSelectedDevice}
           syslogs={syslogs}
           language={language}
+          width={inspectorWidth}
         />
       </div>
     </div>

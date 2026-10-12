@@ -167,5 +167,22 @@ describe('NetworkLabPlayer Component Integration', () => {
     expect(screen.getByTestId('language-dropdown-btn')).toHaveTextContent('EN');
     expect(screen.getByTestId('play-step-btn')).toHaveTextContent('Start Simulation');
   });
+
+  it('allows the user to interactively drag the resizer to adjust inspector width', () => {
+    render(<NetworkLabPlayer scenario={scenarioObj} />);
+
+    const resizer = screen.getByTestId('inspector-resizer');
+    const inspector = screen.getByTestId('device-inspector');
+
+    expect(inspector).toHaveStyle({ width: '480px' });
+
+    // Drag handle leftwards by 80px (increasing width)
+    fireEvent(resizer, new MouseEvent('pointerdown', { button: 0, clientX: 600, bubbles: true }));
+    fireEvent(window, new MouseEvent('pointermove', { clientX: 520, bubbles: true }));
+    fireEvent(window, new MouseEvent('pointerup', { bubbles: true }));
+
+    // New width = 480 + (600 - 520) = 560px
+    expect(inspector).toHaveStyle({ width: '560px' });
+  });
 });
 

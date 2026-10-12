@@ -7,12 +7,14 @@ interface DeviceInspectorProps {
   device: NetworkDevice | null;
   syslogs?: Array<{ deviceId: string; message: string }>;
   language?: SupportedLanguage;
+  width?: number;
 }
 
 export const DeviceInspector: React.FC<DeviceInspectorProps> = ({
   device,
   syslogs = [],
-  language = 'en'
+  language = 'en',
+  width
 }) => {
   const t = translations[language] || translations.en;
   const deviceSyslogs = device
@@ -20,7 +22,11 @@ export const DeviceInspector: React.FC<DeviceInspectorProps> = ({
     : [];
 
   return (
-    <aside className="rnlv-inspector-pane" data-testid="device-inspector">
+    <aside
+      className="rnlv-inspector-pane"
+      data-testid="device-inspector"
+      style={width ? { width: `${width}px` } : undefined}
+    >
       <div className="rnlv-inspector-header">
         <h3 className="rnlv-inspector-title">
           <Terminal size={18} />
