@@ -1,8 +1,8 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
-import { NetworkLabPlayerProps, NetworkDevice, LinkStatus } from '../types';
+import { NetworkLabPlayerProps, NetworkDevice, LinkStatus, DeviceCommandOutput, SimulationStep } from '../types';
 import { parseLabScenario } from '../parser/labParser';
 import { TopologyCanvas } from './TopologyCanvas';
-import { DeviceInspector } from './DeviceInspector';
+import { DeviceInspector, DeviceInspectorTab } from './DeviceInspector';
 import { SimulationBar } from './SimulationBar';
 import { ErrorDisplay } from './ErrorDisplay';
 import { SupportedLanguage } from '../i18n/translations';
@@ -35,7 +35,7 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [language, setLanguage] = useState<SupportedLanguage>(externalLanguage || 'en');
   const [inspectorWidth, setInspectorWidth] = useState<number>(480);
-  const [inspectorTab, setInspectorTab] = useState<'cli' | 'pdu'>('cli');
+  const [inspectorTab, setInspectorTab] = useState<DeviceInspectorTab>('config');
   const [isResizing, setIsResizing] = useState<boolean>(false);
 
   const isResizingRef = useRef<boolean>(false);
@@ -176,7 +176,7 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
 
   const handleDeviceSelect = (device: NetworkDevice) => {
     setSelectedDevice(device);
-    setInspectorTab('cli');
+    setInspectorTab('config');
     if (onDeviceSelect) {
       onDeviceSelect(device);
     }
@@ -225,6 +225,42 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
     const found = currentDevices.find((d) => d.id === selectedDevice.id);
     return found || selectedDevice;
   }, [currentDevices, selectedDevice]);
+
+  // Operational state machine for dynamic CLI commands across devices
+  const deviceOperationalStates = useMemo(() => {
+    const stateMap: Record<string, DeviceCommandOutput[]> = {};
+
+    // 1. Initial operational state from device definitions
+    for (const dev of labData.devices) {
+      stateMap[dev.id] = dev.initialState ? [...dev.initialState] : [];
+    }
+
+    // 2. Accumulate/merge state updates deterministically from step 0 up to currentStepIndex
+    if (currentStepIndex >= 0 && labData.steps) {
+      for (let i = 0; i <= currentStepIndex && i < labData.steps.length; i++) {
+        const stepItem: SimulationStep = labData.steps[i];
+        if (stepItem.deviceStates && Array.isArray(stepItem.deviceStates)) {
+          for (const ds of stepItem.deviceStates) {
+            if (!stateMap[ds.deviceId]) {
+              stateMap[ds.deviceId] = [];
+            }
+            const currentList: DeviceCommandOutput[] = [...stateMap[ds.deviceId]];
+            for (const newCmd of ds.commands) {
+              const existingIdx = currentList.findIndex((c: DeviceCommandOutput) => c.command === newCmd.command);
+              if (existingIdx >= 0) {
+                currentList[existingIdx] = newCmd;
+              } else {
+                currentList.push(newCmd);
+              }
+            }
+            stateMap[ds.deviceId] = currentList;
+          }
+        }
+      }
+    }
+
+    return stateMap;
+  }, [labData.devices, labData.steps, currentStepIndex]);
 
   const handleStepNext = () => {
     if (isAnimating) return;
@@ -294,10 +330,28 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
     setSyslogs([]);
     setIsAnimating(false);
     setAnimationProgress(0);
+    setInspectorTab('config');
     if (onStepChange) {
       onStepChange(-1);
     }
   };
+
+  // Synchronized Zoom & Pan state across SimulationBar and TopologyCanvas
+  const [zoom, setZoom] = useState<number>(1.0);
+  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+
+  const handleZoomIn = useCallback(() => {
+    setZoom((prev) => Math.min(3.0, Math.round((prev + 0.25) * 100) / 100));
+  }, []);
+
+  const handleZoomOut = useCallback(() => {
+    setZoom((prev) => Math.max(0.5, Math.round((prev - 0.25) * 100) / 100));
+  }, []);
+
+  const handleZoomReset = useCallback(() => {
+    setZoom(1.0);
+    setPan({ x: 0, y: 0 });
+  }, []);
 
   const activeStep = currentStepIndex >= 0 && currentStepIndex < steps.length
     ? steps[currentStepIndex]
@@ -326,6 +380,10 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
         onLanguageChange={handleLanguageChange}
         onStepNext={handleStepNext}
         onReset={handleReset}
+        zoom={zoom}
+        onZoomIn={handleZoomIn}
+        onZoomOut={handleZoomOut}
+        onZoomReset={handleZoomReset}
       />
 
       <div className="rnlv-main-container">
@@ -340,6 +398,14 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
           animationProgress={activeStep ? animationProgress : 0}
           isPacketAnimating={isAnimating}
           onPacketClick={handlePacketClick}
+          language={language}
+          zoom={zoom}
+          onZoomChange={setZoom}
+          pan={pan}
+          onPanChange={setPan}
+          onZoomIn={handleZoomIn}
+          onZoomOut={handleZoomOut}
+          onZoomReset={handleZoomReset}
         />
 
         {/* Interactive Splitter Handle for Resizing CLI Inspector */}
@@ -362,10 +428,16 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
           language={language}
           width={inspectorWidth}
           activeTab={inspectorTab}
-          onTabChange={setInspectorTab}
+          onTabChange={(tab) => setInspectorTab(tab as DeviceInspectorTab)}
           activeStep={activeStep}
           devices={currentDevices}
           links={labData.links}
+          operationalState={
+            currentSelectedDevice
+              ? deviceOperationalStates[currentSelectedDevice.id] || []
+              : []
+          }
+          operationalStates={deviceOperationalStates}
         />
       </div>
     </div>

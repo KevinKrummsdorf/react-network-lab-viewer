@@ -228,4 +228,74 @@ describe('parseLabScenario', () => {
       expect(res.error).toContain('pdu.layer4.srcPort');
     }
   });
+
+  it('validates device initialState and step deviceStates successfully', () => {
+    const validScenarioWithStates: LabScenarioData = {
+      ...validData,
+      devices: [
+        {
+          ...validData.devices[0],
+          initialState: [
+            { command: 'show ip route', output: 'C 10.0.0.0/24 is directly connected' }
+          ]
+        },
+        validData.devices[1]
+      ],
+      steps: [
+        {
+          step: 1,
+          title: 'Route Learned',
+          source: 'r1',
+          target: 'sw1',
+          packetLabel: 'OSPF Hello',
+          result: 'delivered',
+          explanation: 'Route learned dynamically',
+          deviceStates: [
+            {
+              deviceId: 'r1',
+              commands: [
+                { command: 'show ip route', output: 'O 192.168.1.0/24 [110/2] via 10.0.0.2' }
+              ]
+            }
+          ]
+        }
+      ]
+    };
+
+    const res = parseLabScenario(validScenarioWithStates);
+    expect(res.success).toBe(true);
+    if (res.success) {
+      expect(res.data.devices[0].initialState?.[0].command).toBe('show ip route');
+      expect(res.data.steps?.[0].deviceStates?.[0].commands[0].output).toContain('192.168.1.0/24');
+    }
+  });
+
+  it('detects invalid deviceStates referencing non-existent device', () => {
+    const invalidDeviceState = {
+      ...validData,
+      steps: [
+        {
+          step: 1,
+          title: 'Test',
+          source: 'r1',
+          target: 'sw1',
+          packetLabel: 'Test',
+          result: 'delivered',
+          explanation: 'Test',
+          deviceStates: [
+            {
+              deviceId: 'non-existent-device',
+              commands: [{ command: 'show ip route', output: 'test' }]
+            }
+          ]
+        }
+      ]
+    };
+
+    const res = parseLabScenario(invalidDeviceState as unknown as LabScenarioData);
+    expect(res.success).toBe(false);
+    if (!res.success) {
+      expect(res.error).toContain('invalid deviceId "non-existent-device"');
+    }
+  });
 });

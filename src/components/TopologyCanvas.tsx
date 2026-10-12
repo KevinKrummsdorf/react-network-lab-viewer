@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState, useCallback, useEffect } from 'react';
 import { NetworkDevice, NetworkLink, SimulationStep, DeviceType } from '../types';
 import { resolveStepPdu } from '../utils/pduSynthesizer';
+import { SupportedLanguage, translations } from '../i18n/translations';
 import {
   CiscoRouter,
   CiscoSwitch,
@@ -9,6 +10,9 @@ import {
   CiscoPC,
   CiscoFirewall
 } from './icons/cisco';
+
+const MIN_ZOOM = 0.5;
+const MAX_ZOOM = 3.0;
 
 interface TopologyCanvasProps {
   devices: NetworkDevice[];
@@ -21,6 +25,14 @@ interface TopologyCanvasProps {
   animationProgress?: number; // 0.0 to 1.0 (default 1.0)
   isPacketAnimating?: boolean;
   onPacketClick?: (step: SimulationStep) => void;
+  language?: SupportedLanguage;
+  zoom?: number;
+  onZoomChange?: (zoom: number) => void;
+  pan?: { x: number; y: number };
+  onPanChange?: (pan: { x: number; y: number }) => void;
+  onZoomIn?: () => void;
+  onZoomOut?: () => void;
+  onZoomReset?: () => void;
 }
 
 export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
@@ -33,10 +45,49 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
   linkStatusOverrides = {},
   animationProgress = 1.0,
   isPacketAnimating = false,
-  onPacketClick
+  onPacketClick,
+  language = 'en',
+  zoom: controlledZoom,
+  onZoomChange,
+  pan: controlledPan,
+  onPanChange,
+  onZoomIn: propOnZoomIn,
+  onZoomOut: propOnZoomOut,
+  onZoomReset: propOnZoomReset
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isPacketHovered, setIsPacketHovered] = useState<boolean>(false);
+  const t = translations[language] || translations.en;
+
+  // Controlled or uncontrolled zoom & pan state
+  const [internalZoom, setInternalZoom] = useState<number>(1.0);
+  const [internalPan, setInternalPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+
+  const activeZoom = controlledZoom !== undefined ? controlledZoom : internalZoom;
+  const activePan = controlledPan !== undefined ? controlledPan : internalPan;
+
+  const zoomStateRef = useRef({ zoom: activeZoom, pan: activePan });
+  zoomStateRef.current = { zoom: activeZoom, pan: activePan };
+
+  const [isPanning, setIsPanning] = useState(false);
+  const isPanningRef = useRef(false);
+  const panStartRef = useRef<{ startX: number; startY: number; initialPanX: number; initialPanY: number }>({
+    startX: 0,
+    startY: 0,
+    initialPanX: 0,
+    initialPanY: 0
+  });
+
+  const setZoomAndPan = useCallback(
+    (newZoom: number, newPan: { x: number; y: number }) => {
+      const clampedZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(newZoom * 100) / 100));
+      setInternalZoom(clampedZoom);
+      setInternalPan(newPan);
+      if (onZoomChange) onZoomChange(clampedZoom);
+      if (onPanChange) onPanChange(newPan);
+    },
+    [onZoomChange, onPanChange]
+  );
 
   // Dragging state
   const [draggingDeviceId, setDraggingDeviceId] = useState<string | null>(null);
@@ -85,7 +136,8 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
     e: React.PointerEvent | React.MouseEvent,
     device: NetworkDevice
   ) => {
-    if (e.button !== 0) return; // only left click
+    if (e.button !== undefined && e.button !== 0) return; // only left click
+    e.stopPropagation();
 
     // Attempt pointer capture if supported
     if (
@@ -133,8 +185,9 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
         dragStartRef.current.hasMoved = true;
       }
 
-      const deltaXPercent = (deltaXPixels / rectWidth) * 100;
-      const deltaYPercent = (deltaYPixels / rectHeight) * 100;
+      const currentZoom = zoomStateRef.current.zoom || 1.0;
+      const deltaXPercent = (deltaXPixels / (rectWidth * currentZoom)) * 100;
+      const deltaYPercent = (deltaYPixels / (rectHeight * currentZoom)) * 100;
 
       // Clamp between 5% and 95%
       const newX = Math.max(5, Math.min(95, dragStartRef.current.initialDevX + deltaXPercent));
@@ -174,18 +227,178 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
     }
   };
 
-  // Global drag listener on window for completely seamless dragging even outside container
+  // Zoom control helpers
+  const handleZoomIn = useCallback(
+    (e?: React.MouseEvent) => {
+      if (e) e.stopPropagation();
+      if (propOnZoomIn) {
+        propOnZoomIn();
+        return;
+      }
+      const curZoom = zoomStateRef.current.zoom;
+      const curPan = zoomStateRef.current.pan;
+      const nextZoom = Math.min(MAX_ZOOM, Math.round((curZoom + 0.25) * 100) / 100);
+      const rect = containerRef.current?.getBoundingClientRect();
+      const cx = rect ? rect.width / 2 : 500;
+      const cy = rect ? rect.height / 2 : 400;
+      const worldX = (cx - curPan.x) / curZoom;
+      const worldY = (cy - curPan.y) / curZoom;
+      const newPanX = cx - worldX * nextZoom;
+      const newPanY = cy - worldY * nextZoom;
+      setZoomAndPan(nextZoom, { x: Math.round(newPanX), y: Math.round(newPanY) });
+    },
+    [propOnZoomIn, setZoomAndPan]
+  );
+
+  const handleZoomOut = useCallback(
+    (e?: React.MouseEvent) => {
+      if (e) e.stopPropagation();
+      if (propOnZoomOut) {
+        propOnZoomOut();
+        return;
+      }
+      const curZoom = zoomStateRef.current.zoom;
+      const curPan = zoomStateRef.current.pan;
+      const nextZoom = Math.max(MIN_ZOOM, Math.round((curZoom - 0.25) * 100) / 100);
+      const rect = containerRef.current?.getBoundingClientRect();
+      const cx = rect ? rect.width / 2 : 500;
+      const cy = rect ? rect.height / 2 : 400;
+      const worldX = (cx - curPan.x) / curZoom;
+      const worldY = (cy - curPan.y) / curZoom;
+      const newPanX = cx - worldX * nextZoom;
+      const newPanY = cy - worldY * nextZoom;
+      setZoomAndPan(nextZoom, { x: Math.round(newPanX), y: Math.round(newPanY) });
+    },
+    [propOnZoomOut, setZoomAndPan]
+  );
+
+  const handleZoomReset = useCallback(
+    (e?: React.MouseEvent) => {
+      if (e) e.stopPropagation();
+      if (propOnZoomReset) {
+        propOnZoomReset();
+        return;
+      }
+      setZoomAndPan(1.0, { x: 0, y: 0 });
+    },
+    [propOnZoomReset, setZoomAndPan]
+  );
+
+  // Keyboard shortcut listener for zooming (Ctrl + '+', Ctrl + '-', Ctrl + '0')
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        if (e.key === '=' || e.key === '+') {
+          e.preventDefault();
+          handleZoomIn();
+        } else if (e.key === '-' || e.key === '_') {
+          e.preventDefault();
+          handleZoomOut();
+        } else if (e.key === '0') {
+          e.preventDefault();
+          handleZoomReset();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [handleZoomIn, handleZoomOut, handleZoomReset]);
+
+  // Canvas background pointer down for panning
+  const handleCanvasPointerDown = (
+    e: React.PointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>
+  ) => {
+    if (e.button !== undefined && e.button !== 0 && e.button !== 1) return;
+    if (draggingDeviceIdRef.current) return;
+
+    const target = e.target as HTMLElement;
+    if (
+      target &&
+      typeof target.closest === 'function' &&
+      (
+        target.closest('.rnlv-device-node') ||
+        target.closest('.rnlv-zoom-toolbar') ||
+        target.closest('.rnlv-packet-envelope')
+      )
+    ) {
+      return;
+    }
+
+    const clientX = e.clientX !== undefined ? e.clientX : (e.pageX || 0);
+    const clientY = e.clientY !== undefined ? e.clientY : (e.pageY || 0);
+
+    isPanningRef.current = true;
+    setIsPanning(true);
+    panStartRef.current = {
+      startX: clientX,
+      startY: clientY,
+      initialPanX: zoomStateRef.current.pan.x,
+      initialPanY: zoomStateRef.current.pan.y
+    };
+  };
+
+  // Wheel zoom listener on canvas container with smooth interpolation and Ctrl+Wheel support
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const handleWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const rect = container.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+
+      const step = e.ctrlKey || e.metaKey ? 0.08 : 0.12;
+      const zoomFactor = e.deltaY < 0 ? 1 + step : 1 - step;
+
+      const curZoom = zoomStateRef.current.zoom;
+      const curPan = zoomStateRef.current.pan;
+      const nextZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(curZoom * zoomFactor * 100) / 100));
+      if (nextZoom === curZoom) return;
+
+      const worldX = (mouseX - curPan.x) / curZoom;
+      const worldY = (mouseY - curPan.y) / curZoom;
+
+      const newPanX = mouseX - worldX * nextZoom;
+      const newPanY = mouseY - worldY * nextZoom;
+
+      setZoomAndPan(nextZoom, { x: Math.round(newPanX), y: Math.round(newPanY) });
+    };
+
+    container.addEventListener('wheel', handleWheel, { passive: false });
+    return () => {
+      container.removeEventListener('wheel', handleWheel);
+    };
+  }, [setZoomAndPan]);
+
+  // Global drag & pan listener on window for completely seamless dragging even outside container
   useEffect(() => {
     const handleGlobalPointerMove = (e: MouseEvent | PointerEvent) => {
+      const clientX = e.clientX !== undefined ? e.clientX : (e.pageX || 0);
+      const clientY = e.clientY !== undefined ? e.clientY : (e.pageY || 0);
+
+      // Pan canvas
+      if (isPanningRef.current) {
+        const dx = clientX - panStartRef.current.startX;
+        const dy = clientY - panStartRef.current.startY;
+        const curZoom = zoomStateRef.current.zoom;
+        setZoomAndPan(curZoom, {
+          x: panStartRef.current.initialPanX + dx,
+          y: panStartRef.current.initialPanY + dy
+        });
+        return;
+      }
+
+      // Drag device
       const activeId = draggingDeviceIdRef.current;
       if (!activeId || !containerRef.current) return;
 
       const rect = containerRef.current.getBoundingClientRect();
       const rectWidth = rect.width || 1000;
       const rectHeight = rect.height || 800;
-
-      const clientX = e.clientX !== undefined ? e.clientX : (e.pageX || 0);
-      const clientY = e.clientY !== undefined ? e.clientY : (e.pageY || 0);
 
       const deltaXPixels = clientX - dragStartRef.current.startX;
       const deltaYPixels = clientY - dragStartRef.current.startY;
@@ -194,8 +407,9 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
         dragStartRef.current.hasMoved = true;
       }
 
-      const deltaXPercent = (deltaXPixels / rectWidth) * 100;
-      const deltaYPercent = (deltaYPixels / rectHeight) * 100;
+      const currentZoom = zoomStateRef.current.zoom || 1.0;
+      const deltaXPercent = (deltaXPixels / (rectWidth * currentZoom)) * 100;
+      const deltaYPercent = (deltaYPixels / (rectHeight * currentZoom)) * 100;
 
       // Clamp between 5% and 95%
       const newX = Math.max(5, Math.min(95, dragStartRef.current.initialDevX + deltaXPercent));
@@ -207,6 +421,10 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
     };
 
     const handleGlobalPointerUp = () => {
+      if (isPanningRef.current) {
+        isPanningRef.current = false;
+        setIsPanning(false);
+      }
       if (draggingDeviceIdRef.current) {
         draggingDeviceIdRef.current = null;
         setDraggingDeviceId(null);
@@ -223,22 +441,45 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
       window.removeEventListener('pointerup', handleGlobalPointerUp);
       window.removeEventListener('mouseup', handleGlobalPointerUp);
     };
-  }, [onDeviceMove]);
+  }, [onDeviceMove, setZoomAndPan]);
 
   return (
     <div
       ref={containerRef}
-      className="rnlv-canvas-pane"
+      className={`rnlv-canvas-pane ${isPanning ? 'is-panning' : ''}`}
       data-testid="topology-canvas"
+      onPointerDown={handleCanvasPointerDown}
+      onMouseDown={handleCanvasPointerDown}
       onPointerMove={handlePointerMove}
       onMouseMove={handlePointerMove}
+      onDoubleClick={(e) => {
+        const target = e.target as HTMLElement;
+        if (!target.closest('.rnlv-device-node') && !target.closest('.rnlv-zoom-toolbar')) {
+          handleZoomReset();
+        }
+      }}
+      style={{
+        backgroundPosition: `${activePan.x}px ${activePan.y}px`,
+        backgroundSize: `${24 * activeZoom}px ${24 * activeZoom}px`
+      }}
     >
+      {/* Transformed Content Viewport */}
+      <div
+        className="rnlv-canvas-viewport"
+        data-testid="canvas-viewport"
+        style={{
+          transform: `translate(${activePan.x}px, ${activePan.y}px) scale(${activeZoom})`,
+          transformOrigin: '0 0'
+        }}
+      >
       {/* Dynamic SVG Cable Overlay Layer */}
       <svg
         className="rnlv-cable-svg"
         viewBox="0 0 1000 1000"
         preserveAspectRatio="none"
         data-testid="cables-svg"
+        shapeRendering="geometricPrecision"
+        textRendering="geometricPrecision"
       >
         {links.map((link) => {
           const src = deviceMap.get(link.source);
@@ -290,6 +531,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                 y1={y1}
                 x2={x2}
                 y2={y2}
+                strokeLinecap="butt"
                 vectorEffect="non-scaling-stroke"
                 className={`rnlv-cable-path ${cableTypeClass} ${statusClass}`}
                 data-testid={`link-${link.id}`}
@@ -300,6 +542,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                 cx={ledSrcX}
                 cy={ledSrcY}
                 r="4.5"
+                vectorEffect="non-scaling-stroke"
                 className={`rnlv-link-led rnlv-led-${currentStatus}`}
                 data-testid={`led-src-${link.id}`}
               />
@@ -307,25 +550,30 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                 cx={ledTgtX}
                 cy={ledTgtY}
                 r="4.5"
+                vectorEffect="non-scaling-stroke"
                 className={`rnlv-link-led rnlv-led-${currentStatus}`}
                 data-testid={`led-tgt-${link.id}`}
               />
 
               {/* Source Port Badge with background pill */}
               {link.sourcePort && (
-                <g data-testid={`port-src-group-${link.id}`}>
+                <g
+                  data-testid={`port-src-group-${link.id}`}
+                  transform={`translate(${srcPortX}, ${srcPortY}) scale(${1 / activeZoom})`}
+                >
                   <rect
-                    x={srcPortX - (link.sourcePort.length * 3.5 + 5)}
-                    y={srcPortY - 18}
+                    x={-(link.sourcePort.length * 3.5 + 5)}
+                    y={-18}
                     width={link.sourcePort.length * 7 + 10}
                     height="14"
                     rx="3"
                     ry="3"
+                    vectorEffect="non-scaling-stroke"
                     className="rnlv-badge-pill"
                   />
                   <text
-                    x={srcPortX}
-                    y={srcPortY - 8}
+                    x={0}
+                    y={-8}
                     textAnchor="middle"
                     className="rnlv-port-badge"
                     style={{
@@ -342,19 +590,23 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
 
               {/* Target Port Badge with background pill */}
               {link.targetPort && (
-                <g data-testid={`port-tgt-group-${link.id}`}>
+                <g
+                  data-testid={`port-tgt-group-${link.id}`}
+                  transform={`translate(${tgtPortX}, ${tgtPortY}) scale(${1 / activeZoom})`}
+                >
                   <rect
-                    x={tgtPortX - (link.targetPort.length * 3.5 + 5)}
-                    y={tgtPortY - 18}
+                    x={-(link.targetPort.length * 3.5 + 5)}
+                    y={-18}
                     width={link.targetPort.length * 7 + 10}
                     height="14"
                     rx="3"
                     ry="3"
+                    vectorEffect="non-scaling-stroke"
                     className="rnlv-badge-pill"
                   />
                   <text
-                    x={tgtPortX}
-                    y={tgtPortY - 8}
+                    x={0}
+                    y={-8}
                     textAnchor="middle"
                     className="rnlv-port-badge"
                     style={{
@@ -371,19 +623,23 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
 
               {/* Link Standard Badge with background pill */}
               {link.standard && (
-                <g data-testid={`standard-badge-${link.id}`}>
+                <g
+                  data-testid={`standard-badge-${link.id}`}
+                  transform={`translate(${midX}, ${midY}) scale(${1 / activeZoom})`}
+                >
                   <rect
-                    x={midX - badgeWidth / 2}
-                    y={midY - 9}
+                    x={-badgeWidth / 2}
+                    y={-9}
                     width={badgeWidth}
                     height="16"
                     rx="3"
                     ry="3"
+                    vectorEffect="non-scaling-stroke"
                     className="rnlv-badge-pill"
                   />
                   <text
-                    x={midX}
-                    y={midY + 3}
+                    x={0}
+                    y={3}
                     textAnchor="middle"
                     className="rnlv-standard-badge"
                     style={{
@@ -487,6 +743,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                   {/* Flap lines for envelope */}
                   <path
                     d="M -10 -7 L 0 1 L 10 -7"
+                    vectorEffect="non-scaling-stroke"
                     className="rnlv-packet-envelope-flap"
                   />
                   <line
@@ -494,6 +751,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                     y1={7}
                     x2={-3}
                     y2={0}
+                    vectorEffect="non-scaling-stroke"
                     className="rnlv-packet-envelope-crease"
                   />
                   <line
@@ -501,11 +759,12 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                     y1={7}
                     x2={3}
                     y2={0}
+                    vectorEffect="non-scaling-stroke"
                     className="rnlv-packet-envelope-crease"
                   />
 
                   {/* Monospace label tag floating directly above envelope */}
-                  <g transform="translate(0, -16)">
+                  <g transform={`translate(0, -16) scale(${1 / activeZoom})`}>
                     <rect
                       x={-packetTextWidth / 2}
                       y={-8}
@@ -513,6 +772,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                       height={14}
                       rx={3}
                       ry={3}
+                      vectorEffect="non-scaling-stroke"
                       className="rnlv-packet-tag-pill"
                     />
                     <text
@@ -528,7 +788,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                   {/* Micro-tooltip badge on hover: [PDU: <srcIp> -> <dstIp>] */}
                   {isPacketHovered && (
                     <g
-                      transform="translate(0, -34)"
+                      transform={`translate(0, -34) scale(${1 / activeZoom})`}
                       className="rnlv-packet-micro-tooltip"
                       data-testid="pdu-micro-tooltip"
                     >
@@ -539,6 +799,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                         height={16}
                         rx={3}
                         ry={3}
+                        vectorEffect="non-scaling-stroke"
                         className="rnlv-packet-tooltip-bg"
                       />
                       <text
@@ -556,7 +817,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                 {/* Destination Arrival Marker (When packet reaches destination or finished) */}
                 {hasArrived && (
                   <g
-                    transform={`translate(${destPortX}, ${destPortY})`}
+                    transform={`translate(${destPortX}, ${destPortY}) scale(${1 / activeZoom})`}
                     className={`rnlv-dest-badge ${isDropped ? 'dropped' : 'delivered'}`}
                     data-testid="dest-arrival-marker"
                   >
@@ -565,6 +826,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                       cx={0}
                       cy={0}
                       r={14}
+                      vectorEffect="non-scaling-stroke"
                       className={`rnlv-dest-ring ${isDropped ? 'dropped' : 'delivered'}`}
                     />
 
@@ -573,6 +835,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                       cx={0}
                       cy={0}
                       r={9}
+                      vectorEffect="non-scaling-stroke"
                       fill={isDropped ? 'var(--rnlv-pulse-dropped)' : 'var(--rnlv-pulse-delivered)'}
                       stroke="#ffffff"
                       strokeWidth={1.5}
@@ -585,6 +848,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                         stroke="#ffffff"
                         strokeWidth={1.8}
                         strokeLinecap="round"
+                        vectorEffect="non-scaling-stroke"
                         data-testid="dest-icon-dropped"
                       />
                     ) : (
@@ -595,6 +859,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                         strokeWidth={1.8}
                         strokeLinecap="round"
                         strokeLinejoin="round"
+                        vectorEffect="non-scaling-stroke"
                         data-testid="dest-icon-delivered"
                       />
                     )}
@@ -647,6 +912,67 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
           </div>
         );
       })}
+      </div>
+
+      {/* Floating Zoom Controls Toolbar */}
+      <div
+        className="rnlv-zoom-toolbar"
+        data-testid="zoom-toolbar"
+        onPointerDown={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          className="rnlv-zoom-btn"
+          onClick={handleZoomIn}
+          disabled={activeZoom >= 3.0}
+          title={t.zoomIn}
+          aria-label={t.zoomIn}
+          data-testid="zoom-in-btn"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className="rnlv-zoom-btn rnlv-zoom-level"
+          onClick={handleZoomReset}
+          title={t.resetZoom}
+          aria-label={t.resetZoom}
+          data-testid="zoom-level-indicator"
+        >
+          {Math.round(activeZoom * 100)}%
+        </button>
+        <button
+          type="button"
+          className="rnlv-zoom-btn"
+          onClick={handleZoomOut}
+          disabled={activeZoom <= 0.5}
+          title={t.zoomOut}
+          aria-label={t.zoomOut}
+          data-testid="zoom-out-btn"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className="rnlv-zoom-btn rnlv-zoom-reset"
+          onClick={handleZoomReset}
+          title={t.resetZoom}
+          aria-label={t.resetZoom}
+          data-testid="zoom-reset-btn"
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+        </button>
+      </div>
     </div>
   );
 };

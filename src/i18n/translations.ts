@@ -27,6 +27,13 @@ export interface TranslationDictionary {
   layer4Transport: string;
   securityViolation: string;
   notes: string;
+  tabConfig: string;
+  tabOperational: string;
+  tabSyslog: string;
+  noCommands: string;
+  zoomIn: string;
+  zoomOut: string;
+  resetZoom: string;
 }
 
 export const translations: Record<SupportedLanguage, TranslationDictionary> = {
@@ -56,7 +63,14 @@ export const translations: Record<SupportedLanguage, TranslationDictionary> = {
     layer3Network: 'Layer 3 (IPv4 / ARP)',
     layer4Transport: 'Layer 4 (Transport / Payload)',
     securityViolation: 'SECURITY VIOLATION',
-    notes: 'Packet Dissector Notes'
+    notes: 'Packet Dissector Notes',
+    tabConfig: 'Running-Config',
+    tabOperational: 'Operational State (CLI)',
+    tabSyslog: 'Syslog Console',
+    noCommands: 'No operational state commands available.',
+    zoomIn: 'Zoom In',
+    zoomOut: 'Zoom Out',
+    resetZoom: 'Reset Zoom (100%)'
   },
   de: {
     downloadPkt: '.PKT Herunterladen',
@@ -84,6 +98,13 @@ export const translations: Record<SupportedLanguage, TranslationDictionary> = {
     layer3Network: 'Layer 3 (IPv4 / ARP)',
     layer4Transport: 'Layer 4 (Transport / Nutzdaten)',
     securityViolation: 'SICHERHEITSVERLETZUNG',
-    notes: 'Paket-Dissektor-Hinweise'
+    notes: 'Paket-Dissektor-Hinweise',
+    tabConfig: 'Running-Config',
+    tabOperational: 'Betriebsstatus (CLI)',
+    tabSyslog: 'Syslog-Konsole',
+    noCommands: 'Keine Befehle für dieses Gerät verfügbar.',
+    zoomIn: 'Vergrößern',
+    zoomOut: 'Verkleinern',
+    resetZoom: 'Zoom zurücksetzen (100%)'
   }
 };

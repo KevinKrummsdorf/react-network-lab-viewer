@@ -110,6 +110,24 @@ export function parseLabScenario(input: string | LabScenarioData): ParseResult<L
     if (dev.configs !== undefined && !Array.isArray(dev.configs)) {
       return { success: false, error: `Device "${dev.id}" configs must be an array if provided` };
     }
+
+    if (dev.initialState !== undefined) {
+      if (!Array.isArray(dev.initialState)) {
+        return { success: false, error: `Device "${dev.id}" initialState must be an array if provided` };
+      }
+      for (let j = 0; j < dev.initialState.length; j++) {
+        const cmd = dev.initialState[j] as Record<string, unknown>;
+        if (typeof cmd !== 'object' || cmd === null) {
+          return { success: false, error: `Device "${dev.id}" initialState at index ${j} must be an object` };
+        }
+        if (typeof cmd.command !== 'string' || !cmd.command.trim()) {
+          return { success: false, error: `Device "${dev.id}" initialState command at index ${j} must be a non-empty string` };
+        }
+        if (typeof cmd.output !== 'string') {
+          return { success: false, error: `Device "${dev.id}" initialState output at index ${j} must be a string` };
+        }
+      }
+    }
   }
 
   // Validate links & referential integrity
@@ -264,6 +282,37 @@ export function parseLabScenario(input: string | LabScenarioData): ParseResult<L
         // Validate notes if provided
         if (pdu.notes !== undefined && typeof pdu.notes !== 'string') {
           return { success: false, error: `Step at index ${i} "pdu.notes" must be a string` };
+        }
+      }
+
+      // Validate deviceStates if provided
+      if (stepObj.deviceStates !== undefined) {
+        if (!Array.isArray(stepObj.deviceStates)) {
+          return { success: false, error: `Step at index ${i} "deviceStates" must be an array if provided` };
+        }
+        for (let j = 0; j < stepObj.deviceStates.length; j++) {
+          const ds = stepObj.deviceStates[j] as Record<string, unknown>;
+          if (typeof ds !== 'object' || ds === null) {
+            return { success: false, error: `Step at index ${i} deviceStates at index ${j} must be an object` };
+          }
+          if (typeof ds.deviceId !== 'string' || !deviceIdSet.has(ds.deviceId)) {
+            return { success: false, error: `Step at index ${i} deviceStates at index ${j} references invalid deviceId "${ds.deviceId}"` };
+          }
+          if (!Array.isArray(ds.commands)) {
+            return { success: false, error: `Step at index ${i} deviceStates for "${ds.deviceId}" must have a "commands" array` };
+          }
+          for (let k = 0; k < ds.commands.length; k++) {
+            const cmd = ds.commands[k] as Record<string, unknown>;
+            if (typeof cmd !== 'object' || cmd === null) {
+              return { success: false, error: `Step at index ${i} deviceStates for "${ds.deviceId}" command at index ${k} must be an object` };
+            }
+            if (typeof cmd.command !== 'string' || !cmd.command.trim()) {
+              return { success: false, error: `Step at index ${i} deviceStates for "${ds.deviceId}" command at index ${k} must have non-empty "command"` };
+            }
+            if (typeof cmd.output !== 'string') {
+              return { success: false, error: `Step at index ${i} deviceStates for "${ds.deviceId}" command at index ${k} must have "output" string` };
+            }
+          }
         }
       }
     }

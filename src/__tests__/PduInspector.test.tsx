@@ -220,17 +220,17 @@ describe('PDU Inspector Interactive Canvas Triggering & Integration', () => {
     // Title tooltip is also present
     expect(screen.getByTestId('packet-title-tooltip')).toHaveTextContent('[PDU: 192.168.10.15 -> 192.168.10.1]');
 
-    // Initially active tab is CLI
-    const tabCli = screen.getByTestId('tab-cli');
+    // Initially active tab is Running-Config
+    const tabConfig = screen.getByTestId('tab-config');
     const tabPdu = screen.getByTestId('tab-pdu');
-    expect(tabCli).toHaveClass('active');
+    expect(tabConfig).toHaveClass('active');
     expect(tabPdu).not.toHaveClass('active');
 
     // Clicking the packet envelope switches directly to PDU Header Inspector tab
     fireEvent.click(packetEnvelope);
 
     expect(tabPdu).toHaveClass('active');
-    expect(tabCli).not.toHaveClass('active');
+    expect(tabConfig).not.toHaveClass('active');
     expect(screen.getByTestId('pdu-inspector')).toBeInTheDocument();
 
     // Verify PDU data from Step 1 (ARP)
@@ -257,22 +257,22 @@ describe('PDU Inspector Interactive Canvas Triggering & Integration', () => {
     vi.useRealTimers();
   });
 
-  it('allows manual tab switching between CLI and PDU Header Inspector', () => {
+  it('allows manual tab switching between Running-Config and PDU Header Inspector', () => {
     render(<NetworkLabPlayer scenario={campusScenario} />);
 
-    const tabCli = screen.getByTestId('tab-cli');
+    const tabConfig = screen.getByTestId('tab-config');
     const tabPdu = screen.getByTestId('tab-pdu');
 
-    expect(tabCli).toHaveClass('active');
+    expect(tabConfig).toHaveClass('active');
 
     // Click PDU Tab
     fireEvent.click(tabPdu);
     expect(tabPdu).toHaveClass('active');
-    expect(tabCli).not.toHaveClass('active');
+    expect(tabConfig).not.toHaveClass('active');
 
-    // Click CLI Tab back
-    fireEvent.click(tabCli);
-    expect(tabCli).toHaveClass('active');
+    // Click Running-Config Tab back
+    fireEvent.click(tabConfig);
+    expect(tabConfig).toHaveClass('active');
     expect(tabPdu).not.toHaveClass('active');
   });
 });

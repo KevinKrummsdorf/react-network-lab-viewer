@@ -163,6 +163,88 @@ export const DocViewer = () => {
 };
 ```
 
+### Mode 3: Dynamic Cisco Operational State & Live CAM / MAC Table Tracking
+
+You can define dynamic operational state (`show` commands) that update live as simulation steps progress:
+
+```tsx
+const scenario: LabScenarioData = {
+  id: 'port-security-demo',
+  title: 'Cisco Port-Security & Sticky MAC Demo',
+  devices: [
+    {
+      id: 'sw1',
+      name: 'Access-Switch-1',
+      type: 'switch',
+      x: 50,
+      y: 40,
+      initialState: [
+        {
+          command: 'show port-security interface Fa0/1',
+          output: 'Port Security : Enabled\nPort Status : Secure-up\nViolation Mode : Shutdown\nSecurity Violation Count : 0'
+        },
+        {
+          command: 'show mac address-table',
+          output: '          Mac Address Table\n-------------------------------------------\nTotal Mac Addresses: 0'
+        }
+      ]
+    }
+  ],
+  links: [/* ... */],
+  steps: [
+    {
+      step: 1,
+      title: 'Host Connection & Sticky MAC Learning',
+      source: 'pc1',
+      target: 'sw1',
+      packetLabel: 'ARP',
+      result: 'delivered',
+      explanation: 'Switch dynamically registers station MAC address on Fa0/1.',
+      deviceStates: [
+        {
+          deviceId: 'sw1',
+          commands: [
+            {
+              command: 'show mac address-table',
+              output: '          Mac Address Table\n-------------------------------------------\n  10    0050.7966.6801    STICKY      Fa0/1\nTotal Mac Addresses: 1'
+            }
+          ]
+        }
+      ]
+    }
+  ]
+};
+```
+
+---
+
+## 🖥️ Interactive Troubleshooting Terminal & Inspector
+
+The player includes an authentic multi-tab terminal inspector:
+- **Running-Config**: Static Cisco IOS configuration blocks.
+- **Operational State (CLI)**: Interactive Cisco `show` commands with quick-switching pills, active hostnames (`Switch# show ...`), and syntax highlighting for status transitions (`err-disabled`, `connected`, `STICKY`).
+- **Syslog Console**: Accumulated real-time syslog stream buffer with event counters and severity color codes.
+- **PDU Header Inspector**: Wireshark-inspired multi-tier accordion for inspecting Layer 2 (Ethernet II), Layer 3 (IPv4 / ARP), and Layer 4 (TCP / UDP / ICMP) protocol headers, complete with rogue MAC security violation alerts.
+
+---
+
+## 🔍 Interactive Topology Canvas (Zoom & Pan Architecture)
+
+The topology canvas provides fluid CAD/Packet Tracer-style vector navigation:
+- **Non-Scaling Vector Strokes**: All SVG cables, LEDs, badge pill borders, and packet lines enforce `vectorEffect="non-scaling-stroke"` with clean vector square endpoints (`stroke-linecap: butt;`). Lines remain slender (2px / 2.5px) and razor-sharp across all zoom factors with zero stroke bloating or blurry rounded caps.
+- **Viewport-Independent Badge & Font Scaling**: Port badges ("Fa0/1", "Gi0/0/1") and link standard badges ("100BASE-TX", "1000BASE-SX", "Serial-V35") derive their scale inverted to the active zoom level (`transform: scale(1 / zoomFactor)` centered on the badge anchor). Badges never balloon or warp during high zoom, maintaining constant crisp readability.
+- **Dual Zoom Controls (Top Bar & Floating Canvas Toolbar)**:
+  - **SimulationBar**: Synchronized top controls with Zoom Out (`-`), Active Zoom percentage (`100%`), Zoom In (`+`), and 1-click Reset View (`1:1`).
+  - **TopologyCanvas**: Floating bottom-left toolbar for instant on-canvas adjustment.
+  - Clamped strictly between **0.5x (50%)** and **3.0x (300%)**.
+- **Mouse Wheel & Ctrl+Wheel Zooming**: Smooth cursor-centric zooming that locks the point under the mouse pointer stationary while scaling.
+- **Keyboard Shortcuts**: Native hotkeys `Ctrl + +` / `Ctrl + =` (Zoom In), `Ctrl + -` (Zoom Out), and `Ctrl + 0` (Reset Zoom to 100%).
+- **Canvas Panning**: Left-click (or middle-click) and drag anywhere on the empty canvas background to freely pan the entire topology without moving individual devices.
+- **Double-Click Reset**: Double-clicking the empty background quickly restores 1:1 (100%) zoom and reset pan coordinates.
+- **Zoom-Compensated Device Dragging**: Live device node dragging scales mouse delta movement by `1 / zoom`, maintaining a locked 1:1 relationship between the mouse cursor and the dragged device at any zoom factor.
+- **Subpixel Vector Precision & Crisp Rendering**: Viewport utilizes `shape-rendering: geometricPrecision; text-rendering: geometricPrecision; vector-effect: non-scaling-stroke;` and eliminates immutable 1x GPU texture caching, ensuring razor-sharp Cisco hardware glyphs, cable strokes, and badge typography at 150%, 200%, and 300% zoom.
+- **Dynamic Grid Alignment**: The canvas dot grid dynamically pans and scales with the viewport for realistic visual depth.
+
 ---
 
 ## 📋 JSON Schema Reference
@@ -173,9 +255,12 @@ export const DocViewer = () => {
 | `title` | `string` | **Yes** | Scenario title displayed in top bar |
 | `description` | `string` | No | Optional subtitle or instructions |
 | `downloadUrl` | `string` | No | URL to download Cisco Packet Tracer `.pkt` file |
-| `devices` | `NetworkDevice[]` | **Yes** | Array of devices (`id`, `name`, `type`, `x`, `y`, `configs`) |
+| `devices` | `NetworkDevice[]` | **Yes** | Array of devices (`id`, `name`, `type`, `x`, `y`, `configs`, `initialState`) |
+| `devices[].initialState` | `DeviceCommandOutput[]` | No | Default operational CLI commands (`command`, `output`) before simulation starts |
 | `links` | `NetworkLink[]` | **Yes** | Array of links (`id`, `source`, `target`, `cableType`, `standard`, `status`) |
 | `steps` | `SimulationStep[]`| No | Step-by-step packet animation & violation sequence |
+| `steps[].pdu` | `PduDetails` | No | Structured Layer 2, Layer 3, and Layer 4 protocol headers |
+| `steps[].deviceStates` | `DeviceStepState[]` | No | Dynamic operational state updates applied when this step is reached |
 
 ### Coordinate System
 Device coordinates (`x`, `y`) are specified as percentage values from `0` to `100`:

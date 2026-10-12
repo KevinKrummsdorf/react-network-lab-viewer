@@ -31,6 +31,16 @@ export interface DeviceConfig {
   content: string;
 }
 
+export interface DeviceCommandOutput {
+  command: string; // e.g. "show mac address-table" or "show port-security interface Fa0/1"
+  output: string;  // Formatted Cisco IOS CLI output string
+}
+
+export interface DeviceStepState {
+  deviceId: string;
+  commands: DeviceCommandOutput[];
+}
+
 export interface NetworkDevice {
   id: string;
   name: string;
@@ -38,6 +48,7 @@ export interface NetworkDevice {
   x: number; // 0 to 100 percentage
   y: number; // 0 to 100 percentage
   configs?: DeviceConfig[];
+  initialState?: DeviceCommandOutput[];
 }
 
 export interface NetworkLink {
@@ -96,6 +107,7 @@ export interface SimulationStep {
     message: string;
   };
   pdu?: PduDetails;
+  deviceStates?: DeviceStepState[];
 }
 
 export interface LabScenarioData {

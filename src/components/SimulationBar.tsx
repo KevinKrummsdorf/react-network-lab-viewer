@@ -1,6 +1,6 @@
 import React from 'react';
 import { SimulationStep } from '../types';
-import { Play, RotateCcw, Download, ChevronRight, Activity, Maximize2, Minimize2 } from 'lucide-react';
+import { Play, RotateCcw, Download, ChevronRight, Activity, Maximize2, Minimize2, Plus, Minus } from 'lucide-react';
 import { LanguageSelector } from './LanguageSelector';
 import { SupportedLanguage, translations } from '../i18n/translations';
 
@@ -19,6 +19,10 @@ interface SimulationBarProps {
   onLanguageChange?: (lang: SupportedLanguage) => void;
   onStepNext: () => void;
   onReset: () => void;
+  zoom?: number;
+  onZoomIn?: () => void;
+  onZoomOut?: () => void;
+  onZoomReset?: () => void;
 }
 
 export const SimulationBar: React.FC<SimulationBarProps> = ({
@@ -35,7 +39,11 @@ export const SimulationBar: React.FC<SimulationBarProps> = ({
   language = 'en',
   onLanguageChange,
   onStepNext,
-  onReset
+  onReset,
+  zoom,
+  onZoomIn,
+  onZoomOut,
+  onZoomReset
 }) => {
   const t = translations[language] || translations.en;
   const hasSteps = steps.length > 0;
@@ -119,6 +127,54 @@ export const SimulationBar: React.FC<SimulationBarProps> = ({
               {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
               <span>{isFullscreen ? t.exitFullscreen : t.fullscreen}</span>
             </button>
+          )}
+
+          {/* Integrated Simulation Bar Zoom Controls */}
+          {zoom !== undefined && (
+            <div className="rnlv-sim-zoom-controls" data-testid="sim-zoom-controls">
+              <button
+                type="button"
+                className="rnlv-btn rnlv-zoom-sim-btn"
+                onClick={onZoomOut}
+                disabled={zoom <= 0.5}
+                data-testid="sim-zoom-out-btn"
+                title={`${t.zoomOut} (-)`}
+                aria-label={t.zoomOut}
+              >
+                <Minus size={13} />
+              </button>
+              <button
+                type="button"
+                className="rnlv-btn rnlv-zoom-sim-level"
+                onClick={onZoomReset}
+                data-testid="sim-zoom-level"
+                title={`${t.resetZoom} (1:1)`}
+                aria-label={t.resetZoom}
+              >
+                {Math.round(zoom * 100)}%
+              </button>
+              <button
+                type="button"
+                className="rnlv-btn rnlv-zoom-sim-btn"
+                onClick={onZoomIn}
+                disabled={zoom >= 3.0}
+                data-testid="sim-zoom-in-btn"
+                title={`${t.zoomIn} (+)`}
+                aria-label={t.zoomIn}
+              >
+                <Plus size={13} />
+              </button>
+              <button
+                type="button"
+                className="rnlv-btn rnlv-zoom-sim-reset"
+                onClick={onZoomReset}
+                data-testid="sim-zoom-reset-btn"
+                title={`${t.resetZoom} (1:1)`}
+                aria-label={t.resetZoom}
+              >
+                <RotateCcw size={12} />
+              </button>
+            </div>
           )}
 
           <button
