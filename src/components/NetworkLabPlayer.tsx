@@ -29,7 +29,9 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
   const [isAnimating, setIsAnimating] = useState<boolean>(false);
   const [animationProgress, setAnimationProgress] = useState<number>(0);
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(externalPlaybackSpeed || 1);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
 
+  const rootRef = useRef<HTMLDivElement>(null);
   const animFrameIdRef = useRef<number | null>(null);
   const animStartTimeRef = useRef<number | null>(null);
 
@@ -39,6 +41,47 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
       setPlaybackSpeed(externalPlaybackSpeed);
     }
   }, [externalPlaybackSpeed]);
+
+  // Handle Fullscreen toggle with HTML5 Fullscreen API fallback to CSS-fullscreen
+  const handleToggleFullscreen = useCallback(() => {
+    if (!isFullscreen) {
+      if (rootRef.current && typeof rootRef.current.requestFullscreen === 'function') {
+        rootRef.current.requestFullscreen().catch(() => {
+          // Fallback handled by isFullscreen state
+        });
+      }
+      setIsFullscreen(true);
+    } else {
+      if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+        document.exitFullscreen().catch(() => {
+          // Fallback
+        });
+      }
+      setIsFullscreen(false);
+    }
+  }, [isFullscreen]);
+
+  // Listen to document fullscreenchange and Escape key
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      if (!document.fullscreenElement) {
+        setIsFullscreen(false);
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isFullscreen) {
+        setIsFullscreen(false);
+      }
+    };
+
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isFullscreen]);
 
   // Clean up animation on unmount or reset
   const cancelOngoingAnimation = useCallback(() => {
@@ -192,9 +235,11 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
 
   return (
     <div
-      className={`rnlv-root ${className}`}
+      ref={rootRef}
+      className={`rnlv-root ${className} ${isFullscreen ? 'rnlv-fullscreen' : ''}`}
       data-theme={theme}
       data-testid="rnlv-root"
+      data-fullscreen={isFullscreen ? 'true' : 'false'}
     >
       <SimulationBar
         title={labData.title}
@@ -205,6 +250,8 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
         isAnimating={isAnimating}
         playbackSpeed={playbackSpeed}
         onSpeedChange={setPlaybackSpeed}
+        isFullscreen={isFullscreen}
+        onToggleFullscreen={handleToggleFullscreen}
         onStepNext={handleStepNext}
         onReset={handleReset}
       />

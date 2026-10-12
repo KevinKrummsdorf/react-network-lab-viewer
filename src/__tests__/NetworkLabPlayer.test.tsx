@@ -92,5 +92,46 @@ describe('NetworkLabPlayer Component Integration', () => {
     // End drag
     fireEvent(r1Node, new MouseEvent('pointerup', { bubbles: true }));
   });
+
+  it('allows switching playback speed including 0.5x slow-motion', () => {
+    render(<NetworkLabPlayer scenario={scenarioObj} />);
+
+    const speed05Btn = screen.getByTestId('speed-0-5x-btn');
+    const speed1Btn = screen.getByTestId('speed-1x-btn');
+    const speed2Btn = screen.getByTestId('speed-2x-btn');
+
+    expect(speed1Btn).toHaveClass('active');
+    expect(speed05Btn).not.toHaveClass('active');
+
+    // Switch to 0.5x slow-motion
+    fireEvent.click(speed05Btn);
+    expect(speed05Btn).toHaveClass('active');
+    expect(speed1Btn).not.toHaveClass('active');
+
+    // Switch to 2x fast
+    fireEvent.click(speed2Btn);
+    expect(speed2Btn).toHaveClass('active');
+    expect(speed05Btn).not.toHaveClass('active');
+  });
+
+  it('toggles clean full-screen mode on click and exits on Escape key', () => {
+    render(<NetworkLabPlayer scenario={scenarioObj} />);
+
+    const root = screen.getByTestId('rnlv-root');
+    const fullscreenBtn = screen.getByTestId('fullscreen-btn');
+
+    expect(root).not.toHaveClass('rnlv-fullscreen');
+    expect(fullscreenBtn).toHaveTextContent('Fullscreen');
+
+    // Enter full-screen
+    fireEvent.click(fullscreenBtn);
+    expect(root).toHaveClass('rnlv-fullscreen');
+    expect(fullscreenBtn).toHaveTextContent('Exit Fullscreen');
+
+    // Press Escape key to exit full-screen
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(root).not.toHaveClass('rnlv-fullscreen');
+    expect(fullscreenBtn).toHaveTextContent('Fullscreen');
+  });
 });
 

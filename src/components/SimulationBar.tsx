@@ -1,6 +1,6 @@
 import React from 'react';
 import { SimulationStep } from '../types';
-import { Play, RotateCcw, Download, ChevronRight, Activity } from 'lucide-react';
+import { Play, RotateCcw, Download, ChevronRight, Activity, Maximize2, Minimize2 } from 'lucide-react';
 
 interface SimulationBarProps {
   title: string;
@@ -11,6 +11,8 @@ interface SimulationBarProps {
   isAnimating?: boolean;
   playbackSpeed?: number;
   onSpeedChange?: (speed: number) => void;
+  isFullscreen?: boolean;
+  onToggleFullscreen?: () => void;
   onStepNext: () => void;
   onReset: () => void;
 }
@@ -24,6 +26,8 @@ export const SimulationBar: React.FC<SimulationBarProps> = ({
   isAnimating = false,
   playbackSpeed = 1,
   onSpeedChange,
+  isFullscreen = false,
+  onToggleFullscreen,
   onStepNext,
   onReset
 }) => {
@@ -49,10 +53,19 @@ export const SimulationBar: React.FC<SimulationBarProps> = ({
             <div className="rnlv-speed-toggle" data-testid="speed-toggle">
               <button
                 type="button"
+                className={`rnlv-speed-btn ${playbackSpeed === 0.5 ? 'active' : ''}`}
+                onClick={() => onSpeedChange(0.5)}
+                data-testid="speed-0-5x-btn"
+                title="0.5x Slow-Motion Speed"
+              >
+                0.5x
+              </button>
+              <button
+                type="button"
                 className={`rnlv-speed-btn ${playbackSpeed === 1 ? 'active' : ''}`}
                 onClick={() => onSpeedChange(1)}
                 data-testid="speed-1x-btn"
-                title="1x Playback Speed"
+                title="1x Normal Speed"
               >
                 1x
               </button>
@@ -61,7 +74,7 @@ export const SimulationBar: React.FC<SimulationBarProps> = ({
                 className={`rnlv-speed-btn ${playbackSpeed === 2 ? 'active' : ''}`}
                 onClick={() => onSpeedChange(2)}
                 data-testid="speed-2x-btn"
-                title="2x Playback Speed"
+                title="2x Fast Speed"
               >
                 2x
               </button>
@@ -79,6 +92,19 @@ export const SimulationBar: React.FC<SimulationBarProps> = ({
               <Download size={14} />
               <span>Download .PKT</span>
             </a>
+          )}
+
+          {onToggleFullscreen && (
+            <button
+              type="button"
+              className={`rnlv-btn ${isFullscreen ? 'rnlv-btn-primary' : ''}`}
+              onClick={onToggleFullscreen}
+              data-testid="fullscreen-btn"
+              title={isFullscreen ? 'Exit Full Screen (Esc)' : 'Enter Full Screen'}
+            >
+              {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+              <span>{isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}</span>
+            </button>
           )}
 
           <button
