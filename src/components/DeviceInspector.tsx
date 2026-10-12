@@ -1,16 +1,20 @@
 import React from 'react';
 import { NetworkDevice } from '../types';
 import { Terminal, Cpu, Info } from 'lucide-react';
+import { SupportedLanguage, translations } from '../i18n/translations';
 
 interface DeviceInspectorProps {
   device: NetworkDevice | null;
   syslogs?: Array<{ deviceId: string; message: string }>;
+  language?: SupportedLanguage;
 }
 
 export const DeviceInspector: React.FC<DeviceInspectorProps> = ({
   device,
-  syslogs = []
+  syslogs = [],
+  language = 'en'
 }) => {
+  const t = translations[language] || translations.en;
   const deviceSyslogs = device
     ? syslogs.filter((log) => log.deviceId === device.id)
     : [];
@@ -20,7 +24,7 @@ export const DeviceInspector: React.FC<DeviceInspectorProps> = ({
       <div className="rnlv-inspector-header">
         <h3 className="rnlv-inspector-title">
           <Terminal size={18} />
-          <span>Device CLI Inspector</span>
+          <span>{t.cliInspector}</span>
         </h3>
         {device && (
           <span className="rnlv-sim-badge" data-testid="selected-device-type">
@@ -33,7 +37,7 @@ export const DeviceInspector: React.FC<DeviceInspectorProps> = ({
         {!device ? (
           <div className="rnlv-empty-inspector">
             <Info size={36} style={{ marginBottom: 12, opacity: 0.5 }} />
-            <p>Select any network device node on the topology to view live running configurations, interface states, and console logs.</p>
+            <p>{t.emptyInspectorPrompt}</p>
           </div>
         ) : (
           <>
@@ -50,7 +54,7 @@ export const DeviceInspector: React.FC<DeviceInspectorProps> = ({
             {/* Syslog events if available */}
             {deviceSyslogs.length > 0 && (
               <div className="rnlv-syslog-panel" data-testid="device-syslog-panel">
-                <div className="rnlv-syslog-heading">Console Syslog Buffer</div>
+                <div className="rnlv-syslog-heading">{t.syslogBuffer}</div>
                 {deviceSyslogs.map((log, idx) => (
                   <div key={idx} className="rnlv-syslog-entry" data-testid="syslog-entry">
                     {log.message}

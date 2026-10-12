@@ -86,6 +86,8 @@ export interface NetworkLabPlayerProps {
   scenario: string | LabScenarioData;
   className?: string;
   theme?: 'dark' | 'light';
+  language?: 'en' | 'de';
+  onLanguageChange?: (lang: 'en' | 'de') => void;
   onStepChange?: (currentStepIndex: number) => void;
   onDeviceSelect?: (device: NetworkDevice | null) => void;
   onDeviceMove?: (deviceId: string, x: number, y: number) => void;

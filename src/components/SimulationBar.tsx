@@ -1,6 +1,8 @@
 import React from 'react';
 import { SimulationStep } from '../types';
 import { Play, RotateCcw, Download, ChevronRight, Activity, Maximize2, Minimize2 } from 'lucide-react';
+import { LanguageSelector } from './LanguageSelector';
+import { SupportedLanguage, translations } from '../i18n/translations';
 
 interface SimulationBarProps {
   title: string;
@@ -13,6 +15,8 @@ interface SimulationBarProps {
   onSpeedChange?: (speed: number) => void;
   isFullscreen?: boolean;
   onToggleFullscreen?: () => void;
+  language?: SupportedLanguage;
+  onLanguageChange?: (lang: SupportedLanguage) => void;
   onStepNext: () => void;
   onReset: () => void;
 }
@@ -28,9 +32,12 @@ export const SimulationBar: React.FC<SimulationBarProps> = ({
   onSpeedChange,
   isFullscreen = false,
   onToggleFullscreen,
+  language = 'en',
+  onLanguageChange,
   onStepNext,
   onReset
 }) => {
+  const t = translations[language] || translations.en;
   const hasSteps = steps.length > 0;
   const isFinished = hasSteps && currentStepIndex >= steps.length - 1;
   const currentStep = hasSteps && currentStepIndex >= 0 ? steps[currentStepIndex] : null;
@@ -49,6 +56,13 @@ export const SimulationBar: React.FC<SimulationBarProps> = ({
         </div>
 
         <div className="rnlv-sim-controls">
+          {onLanguageChange && (
+            <LanguageSelector
+              currentLanguage={language}
+              onLanguageChange={onLanguageChange}
+            />
+          )}
+
           {onSpeedChange && (
             <div className="rnlv-speed-toggle" data-testid="speed-toggle">
               <button
@@ -90,7 +104,7 @@ export const SimulationBar: React.FC<SimulationBarProps> = ({
               title="Download Cisco Packet Tracer (.pkt) file"
             >
               <Download size={14} />
-              <span>Download .PKT</span>
+              <span>{t.downloadPkt}</span>
             </a>
           )}
 
@@ -100,10 +114,10 @@ export const SimulationBar: React.FC<SimulationBarProps> = ({
               className={`rnlv-btn ${isFullscreen ? 'rnlv-btn-primary' : ''}`}
               onClick={onToggleFullscreen}
               data-testid="fullscreen-btn"
-              title={isFullscreen ? 'Exit Full Screen (Esc)' : 'Enter Full Screen'}
+              title={isFullscreen ? `${t.exitFullscreen} (Esc)` : t.fullscreen}
             >
               {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-              <span>{isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}</span>
+              <span>{isFullscreen ? t.exitFullscreen : t.fullscreen}</span>
             </button>
           )}
 
@@ -115,7 +129,7 @@ export const SimulationBar: React.FC<SimulationBarProps> = ({
             disabled={currentStepIndex === -1 && !isAnimating}
           >
             <RotateCcw size={14} />
-            <span>Reset</span>
+            <span>{t.reset}</span>
           </button>
 
           <button
@@ -128,12 +142,12 @@ export const SimulationBar: React.FC<SimulationBarProps> = ({
             {currentStepIndex === -1 ? (
               <>
                 <Play size={14} />
-                <span>Start Simulation</span>
+                <span>{t.startSimulation}</span>
               </>
             ) : (
               <>
                 <ChevronRight size={14} />
-                <span>Next Step ({currentStepIndex + 1}/{steps.length})</span>
+                <span>{t.nextStep} ({currentStepIndex + 1}/{steps.length})</span>
               </>
             )}
           </button>
@@ -147,13 +161,13 @@ export const SimulationBar: React.FC<SimulationBarProps> = ({
             {currentStep ? (
               <>
                 <span className="rnlv-sim-banner-highlight">
-                  Step {currentStep.step}: {currentStep.title}
+                  {t.stepPrefix} {currentStep.step}: {currentStep.title}
                 </span>
                 <span>—</span>
                 <span>{currentStep.explanation}</span>
               </>
             ) : (
-              <span>Simulation Ready. Click "Start Simulation" to step through network packet events.</span>
+              <span>{t.stepReadyBanner}</span>
             )}
           </div>
 
@@ -168,7 +182,7 @@ export const SimulationBar: React.FC<SimulationBarProps> = ({
               }}
               data-testid="step-result-badge"
             >
-              {currentStep.result.toUpperCase()}
+              {currentStep.result === 'delivered' ? t.delivered : t.dropped}
             </span>
           )}
         </div>

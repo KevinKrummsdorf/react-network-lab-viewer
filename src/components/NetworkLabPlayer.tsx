@@ -5,12 +5,15 @@ import { TopologyCanvas } from './TopologyCanvas';
 import { DeviceInspector } from './DeviceInspector';
 import { SimulationBar } from './SimulationBar';
 import { ErrorDisplay } from './ErrorDisplay';
+import { SupportedLanguage } from '../i18n/translations';
 import '../theme/theme.css';
 
 export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
   scenario,
   className = '',
   theme = 'dark',
+  language: externalLanguage,
+  onLanguageChange: externalOnLanguageChange,
   playbackSpeed: externalPlaybackSpeed,
   onStepChange,
   onDeviceSelect,
@@ -25,11 +28,26 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
   const [syslogs, setSyslogs] = useState<Array<{ deviceId: string; message: string }>>([]);
   const [devicePositions, setDevicePositions] = useState<Record<string, { x: number; y: number }>>({});
 
-  // Animation state engine
+  // Animation and view state engine
   const [isAnimating, setIsAnimating] = useState<boolean>(false);
   const [animationProgress, setAnimationProgress] = useState<number>(0);
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(externalPlaybackSpeed || 1);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [language, setLanguage] = useState<SupportedLanguage>(externalLanguage || 'en');
+
+  // Sync external language if provided
+  useEffect(() => {
+    if (externalLanguage) {
+      setLanguage(externalLanguage);
+    }
+  }, [externalLanguage]);
+
+  const handleLanguageChange = useCallback((newLang: SupportedLanguage) => {
+    setLanguage(newLang);
+    if (externalOnLanguageChange) {
+      externalOnLanguageChange(newLang);
+    }
+  }, [externalOnLanguageChange]);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const animFrameIdRef = useRef<number | null>(null);
@@ -130,7 +148,7 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
   if (!parseResult.success) {
     return (
       <div className={`rnlv-root ${className}`} data-theme={theme} data-testid="rnlv-root">
-        <ErrorDisplay error={parseResult.error} />
+        <ErrorDisplay error={parseResult.error} language={language} />
       </div>
     );
   }
@@ -252,6 +270,8 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
         onSpeedChange={setPlaybackSpeed}
         isFullscreen={isFullscreen}
         onToggleFullscreen={handleToggleFullscreen}
+        language={language}
+        onLanguageChange={handleLanguageChange}
         onStepNext={handleStepNext}
         onReset={handleReset}
       />
@@ -272,6 +292,7 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
         <DeviceInspector
           device={currentSelectedDevice}
           syslogs={syslogs}
+          language={language}
         />
       </div>
     </div>
