@@ -123,9 +123,9 @@
 }
 
 .rnlv-inspector-pane {
-  width: 380px;
-  min-width: 320px;
-  max-width: 450px;
+  width: 480px;
+  min-width: 400px;
+  max-width: 600px;
   border-left: 1px solid var(--rnlv-border-default);
   background-color: var(--rnlv-bg-secondary);
   display: flex;
@@ -665,10 +665,11 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.8rem;
   color: var(--rnlv-text-terminal);
-  line-height: 1.4;
-  white-space: pre-wrap;
-  word-break: break-all;
-  max-height: 260px;
+  line-height: 1.45;
+  white-space: pre;
+  word-break: normal;
+  overflow-x: auto;
+  max-height: 320px;
   overflow-y: auto;
 }
 
