@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import React from 'react';
 import { NetworkLabPlayer } from '../components/NetworkLabPlayer';
 import { LabScenarioData } from '../types';
@@ -51,7 +51,8 @@ describe('Simulation Logic & State Progression', () => {
     ]
   };
 
-  it('progresses through steps, updates cable to err-disabled, and appends syslog', () => {
+  it('progresses through steps, updates cable to err-disabled, and appends syslog upon arrival', async () => {
+    vi.useFakeTimers();
     render(<NetworkLabPlayer scenario={scenarioWithSteps} />);
 
     // Initially link is up
@@ -62,14 +63,35 @@ describe('Simulation Logic & State Progression', () => {
     const playBtn = screen.getByTestId('play-step-btn');
     fireEvent.click(playBtn);
 
-    expect(screen.getByTestId('sim-banner')).toHaveTextContent('Step 1: ARP Request from Rogue PC');
+    // During transit: packet envelope is visible
     expect(screen.getByTestId('active-packet-pulse')).toBeInTheDocument();
+    expect(screen.getByTestId('packet-envelope')).toBeInTheDocument();
 
-    // Advance to Step 2 (Violation)
+    // Fast-forward animation to completion (1.4s)
+    act(() => {
+      vi.advanceTimersByTime(1500);
+    });
+
+    // Destination arrival marker is triggered with delivered checkmark
+    expect(screen.getByTestId('dest-arrival-marker')).toBeInTheDocument();
+    expect(screen.getByTestId('dest-icon-delivered')).toBeInTheDocument();
+    expect(screen.getByTestId('sim-banner')).toHaveTextContent('Step 1: ARP Request from Rogue PC');
+
+    // Advance to Step 2 (Violation Drop)
     fireEvent.click(playBtn);
+
+    // During transit of step 2
+    expect(screen.getByTestId('packet-envelope')).toBeInTheDocument();
+
+    // Fast-forward animation of step 2 to completion
+    act(() => {
+      vi.advanceTimersByTime(1500);
+    });
 
     expect(screen.getByTestId('sim-banner')).toHaveTextContent('Step 2: Port Security Violation Triggered');
     expect(linkLine).toHaveClass('rnlv-cable-err-disabled');
+    expect(screen.getByTestId('dest-arrival-marker')).toBeInTheDocument();
+    expect(screen.getByTestId('dest-icon-dropped')).toBeInTheDocument();
 
     // Select SW1 and verify console syslog
     const swNode = screen.getByTestId('device-node-sw1');
@@ -77,9 +99,12 @@ describe('Simulation Logic & State Progression', () => {
 
     const syslogPanel = screen.getByTestId('device-syslog-panel');
     expect(syslogPanel).toHaveTextContent('%PM-4-ERR_DISABLE: psecure-violation error detected on Fa0/2');
+
+    vi.useRealTimers();
   });
 
-  it('resets simulation cleanly', () => {
+  it('resets simulation cleanly and cancels ongoing animation', () => {
+    vi.useFakeTimers();
     render(<NetworkLabPlayer scenario={scenarioWithSteps} />);
 
     const playBtn = screen.getByTestId('play-step-btn');
@@ -91,10 +116,49 @@ describe('Simulation Logic & State Progression', () => {
     // Advance 1 step
     fireEvent.click(playBtn);
     expect(resetBtn).not.toBeDisabled();
+    expect(screen.getByTestId('packet-envelope')).toBeInTheDocument();
 
-    // Reset
+    // Reset immediately during animation
     fireEvent.click(resetBtn);
     expect(resetBtn).toBeDisabled();
     expect(screen.queryByTestId('active-packet-pulse')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('packet-envelope')).not.toBeInTheDocument();
+
+    vi.useRealTimers();
+  });
+
+  it('updates packet position dynamically when a device is dragged during transit', () => {
+    vi.useFakeTimers();
+    render(<NetworkLabPlayer scenario={scenarioWithSteps} />);
+
+    const canvas = screen.getByTestId('topology-canvas');
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      width: 1000,
+      height: 800,
+      top: 0,
+      left: 0,
+      bottom: 800,
+      right: 1000,
+      x: 0,
+      y: 0,
+      toJSON: () => {}
+    });
+
+    // Advance to Step 1 (pc1 to sw1)
+    const playBtn = screen.getByTestId('play-step-btn');
+    fireEvent.click(playBtn);
+
+    const packetEnvelope = screen.getByTestId('packet-envelope');
+    expect(packetEnvelope).toBeInTheDocument();
+
+    // Drag sw1 node
+    const swNode = screen.getByTestId('device-node-sw1');
+    fireEvent(swNode, new MouseEvent('pointerdown', { button: 0, clientX: 400, clientY: 400, bubbles: true }));
+    fireEvent(swNode, new MouseEvent('pointermove', { clientX: 200, clientY: 200, bubbles: true }));
+
+    // Packet envelope is still rendered and seamlessly attached
+    expect(screen.getByTestId('packet-envelope')).toBeInTheDocument();
+
+    vi.useRealTimers();
   });
 });

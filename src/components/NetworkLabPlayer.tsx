@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { NetworkLabPlayerProps, NetworkDevice, LinkStatus } from '../types';
 import { parseLabScenario } from '../parser/labParser';
 import { TopologyCanvas } from './TopologyCanvas';
@@ -11,6 +11,7 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
   scenario,
   className = '',
   theme = 'dark',
+  playbackSpeed: externalPlaybackSpeed,
   onStepChange,
   onDeviceSelect,
   onDeviceMove
@@ -24,14 +25,47 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
   const [syslogs, setSyslogs] = useState<Array<{ deviceId: string; message: string }>>([]);
   const [devicePositions, setDevicePositions] = useState<Record<string, { x: number; y: number }>>({});
 
+  // Animation state engine
+  const [isAnimating, setIsAnimating] = useState<boolean>(false);
+  const [animationProgress, setAnimationProgress] = useState<number>(0);
+  const [playbackSpeed, setPlaybackSpeed] = useState<number>(externalPlaybackSpeed || 1);
+
+  const animFrameIdRef = useRef<number | null>(null);
+  const animStartTimeRef = useRef<number | null>(null);
+
+  // Sync external playbackSpeed if supplied
+  useEffect(() => {
+    if (externalPlaybackSpeed) {
+      setPlaybackSpeed(externalPlaybackSpeed);
+    }
+  }, [externalPlaybackSpeed]);
+
+  // Clean up animation on unmount or reset
+  const cancelOngoingAnimation = useCallback(() => {
+    if (animFrameIdRef.current !== null) {
+      cancelAnimationFrame(animFrameIdRef.current);
+      animFrameIdRef.current = null;
+    }
+    animStartTimeRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      cancelOngoingAnimation();
+    };
+  }, [cancelOngoingAnimation]);
+
   // Reset internal state if scenario input changes
   useEffect(() => {
+    cancelOngoingAnimation();
     setCurrentStepIndex(-1);
     setSelectedDevice(null);
     setLinkStatusOverrides({});
     setSyslogs([]);
     setDevicePositions({});
-  }, [scenario]);
+    setIsAnimating(false);
+    setAnimationProgress(0);
+  }, [scenario, cancelOngoingAnimation]);
 
   const handleDeviceSelect = (device: NetworkDevice) => {
     setSelectedDevice(device);
@@ -80,34 +114,73 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
   }, [currentDevices, selectedDevice]);
 
   const handleStepNext = () => {
+    if (isAnimating) return;
+
     const nextIndex = currentStepIndex + 1;
     if (nextIndex < steps.length) {
       const step = steps[nextIndex];
+      cancelOngoingAnimation();
+
+      // Set to new step, initialize transit animation
       setCurrentStepIndex(nextIndex);
+      setIsAnimating(true);
+      setAnimationProgress(0);
 
       if (onStepChange) {
         onStepChange(nextIndex);
       }
 
-      // Apply link status update if step specifies affectedLinkId & newLinkStatus
-      if (step.affectedLinkId && step.newLinkStatus) {
-        setLinkStatusOverrides((prev) => ({
-          ...prev,
-          [step.affectedLinkId!]: step.newLinkStatus!
-        }));
-      }
+      // Base duration 1400ms divided by playback speed
+      const durationMs = 1400 / (playbackSpeed || 1);
 
-      // Append syslog entry if step provides consoleLog
-      if (step.consoleLog) {
-        setSyslogs((prev) => [...prev, step.consoleLog!]);
-      }
+      const startAnimationLoop = (startTime: number) => {
+        const loop = (currentTime: number) => {
+          const elapsed = currentTime - startTime;
+          const rawProgress = elapsed / durationMs;
+
+          if (rawProgress < 1.0) {
+            setAnimationProgress(rawProgress);
+            animFrameIdRef.current = requestAnimationFrame(loop);
+          } else {
+            // Packet has reached destination (100%)
+            setAnimationProgress(1.0);
+            setIsAnimating(false);
+            animFrameIdRef.current = null;
+            animStartTimeRef.current = null;
+
+            // Apply link status update once packet arrives
+            if (step.affectedLinkId && step.newLinkStatus) {
+              setLinkStatusOverrides((prev) => ({
+                ...prev,
+                [step.affectedLinkId!]: step.newLinkStatus!
+              }));
+            }
+
+            // Append syslog entry once packet arrives
+            if (step.consoleLog) {
+              setSyslogs((prev) => [...prev, step.consoleLog!]);
+            }
+          }
+        };
+
+        animFrameIdRef.current = requestAnimationFrame(loop);
+      };
+
+      // In testing environments without standard RAF or timer advancement,
+      // requestAnimationFrame will receive performance.now()
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      animStartTimeRef.current = now;
+      startAnimationLoop(now);
     }
   };
 
   const handleReset = () => {
+    cancelOngoingAnimation();
     setCurrentStepIndex(-1);
     setLinkStatusOverrides({});
     setSyslogs([]);
+    setIsAnimating(false);
+    setAnimationProgress(0);
     if (onStepChange) {
       onStepChange(-1);
     }
@@ -129,6 +202,9 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
         downloadUrl={labData.downloadUrl}
         steps={steps}
         currentStepIndex={currentStepIndex}
+        isAnimating={isAnimating}
+        playbackSpeed={playbackSpeed}
+        onSpeedChange={setPlaybackSpeed}
         onStepNext={handleStepNext}
         onReset={handleReset}
       />
@@ -142,6 +218,8 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
           onDeviceMove={handleDeviceMove}
           activeStep={activeStep}
           linkStatusOverrides={linkStatusOverrides}
+          animationProgress={activeStep ? animationProgress : 0}
+          isPacketAnimating={isAnimating}
         />
 
         <DeviceInspector

@@ -8,6 +8,9 @@ interface SimulationBarProps {
   downloadUrl?: string;
   steps?: SimulationStep[];
   currentStepIndex: number; // -1 if not started
+  isAnimating?: boolean;
+  playbackSpeed?: number;
+  onSpeedChange?: (speed: number) => void;
   onStepNext: () => void;
   onReset: () => void;
 }
@@ -18,6 +21,9 @@ export const SimulationBar: React.FC<SimulationBarProps> = ({
   downloadUrl,
   steps = [],
   currentStepIndex,
+  isAnimating = false,
+  playbackSpeed = 1,
+  onSpeedChange,
   onStepNext,
   onReset
 }) => {
@@ -39,6 +45,29 @@ export const SimulationBar: React.FC<SimulationBarProps> = ({
         </div>
 
         <div className="rnlv-sim-controls">
+          {onSpeedChange && (
+            <div className="rnlv-speed-toggle" data-testid="speed-toggle">
+              <button
+                type="button"
+                className={`rnlv-speed-btn ${playbackSpeed === 1 ? 'active' : ''}`}
+                onClick={() => onSpeedChange(1)}
+                data-testid="speed-1x-btn"
+                title="1x Playback Speed"
+              >
+                1x
+              </button>
+              <button
+                type="button"
+                className={`rnlv-speed-btn ${playbackSpeed === 2 ? 'active' : ''}`}
+                onClick={() => onSpeedChange(2)}
+                data-testid="speed-2x-btn"
+                title="2x Playback Speed"
+              >
+                2x
+              </button>
+            </div>
+          )}
+
           {downloadUrl && (
             <a
               href={downloadUrl}
@@ -57,7 +86,7 @@ export const SimulationBar: React.FC<SimulationBarProps> = ({
             className="rnlv-btn"
             onClick={onReset}
             data-testid="reset-btn"
-            disabled={currentStepIndex === -1}
+            disabled={currentStepIndex === -1 && !isAnimating}
           >
             <RotateCcw size={14} />
             <span>Reset</span>
@@ -68,7 +97,7 @@ export const SimulationBar: React.FC<SimulationBarProps> = ({
             className="rnlv-btn rnlv-btn-primary"
             onClick={onStepNext}
             data-testid="play-step-btn"
-            disabled={!hasSteps || isFinished}
+            disabled={!hasSteps || isFinished || isAnimating}
           >
             {currentStepIndex === -1 ? (
               <>

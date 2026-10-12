@@ -17,6 +17,8 @@ interface TopologyCanvasProps {
   onDeviceMove?: (deviceId: string, x: number, y: number) => void;
   activeStep?: SimulationStep;
   linkStatusOverrides?: Record<string, 'up' | 'down' | 'err-disabled' | 'negotiating'>;
+  animationProgress?: number; // 0.0 to 1.0 (default 1.0)
+  isPacketAnimating?: boolean;
 }
 
 export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
@@ -26,7 +28,9 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
   onSelectDevice,
   onDeviceMove,
   activeStep,
-  linkStatusOverrides = {}
+  linkStatusOverrides = {},
+  animationProgress = 1.0,
+  isPacketAnimating = false
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -399,43 +403,154 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
             const tgt = deviceMap.get(activeStep.target);
             if (!src || !tgt) return null;
 
-            // Packet midway point in 1000x1000 coordinate space
-            const px = ((src.x + tgt.x) / 2) * 10;
-            const py = ((src.y + tgt.y) / 2) * 10;
+            // Scaled coordinates in 1000x1000 coordinate space
+            const x1 = src.x * 10;
+            const y1 = src.y * 10;
+            const x2 = tgt.x * 10;
+            const y2 = tgt.y * 10;
+
+            // Vector calculations
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+
+            // Current packet position according to animationProgress (0.0 to 1.0)
+            const clampedProgress = Math.max(0, Math.min(1, animationProgress));
+            const px = x1 + dx * clampedProgress;
+            const py = y1 + dy * clampedProgress;
+
             const isDropped = activeStep.result === 'dropped';
-            const packetTextWidth = activeStep.packetLabel.length * 7 + 14;
+            const packetTextWidth = Math.max(48, activeStep.packetLabel.length * 6.5 + 16);
+            const hasArrived = clampedProgress >= 0.98;
+
+            // Target port position (approx 82% along vector) or device center (x2, y2)
+            const destPortX = x1 + dx * 0.82;
+            const destPortY = y1 + dy * 0.82;
 
             return (
-              <g data-testid="active-packet-pulse">
-                <circle
-                  cx={px}
-                  cy={py}
-                  r="8"
-                  className={`rnlv-packet-pulse ${isDropped ? 'rnlv-led-dropped' : ''}`}
-                  fill={isDropped ? 'var(--rnlv-pulse-dropped)' : 'var(--rnlv-accent-teal)'}
-                />
-                <rect
-                  x={px - packetTextWidth / 2}
-                  y={py - 24}
-                  width={packetTextWidth}
-                  height="16"
-                  rx="3"
-                  ry="3"
-                  className="rnlv-badge-pill"
-                />
-                <text
-                  x={px}
-                  y={py - 12}
-                  textAnchor="middle"
-                  className="rnlv-packet-text"
-                  style={{
-                    fontSize: '9px',
-                    fontWeight: 600,
-                    fontFamily: 'monospace'
-                  }}
+              <g
+                data-testid="active-packet-pulse"
+                className={`rnlv-packet-simulation-layer ${isPacketAnimating ? 'in-transit' : 'arrived'}`}
+              >
+                {/* Traveling Packet Envelope Icon & Badge */}
+                <g
+                  className="rnlv-packet-group"
+                  transform={`translate(${px}, ${py})`}
+                  data-testid="packet-envelope"
                 >
-                  {activeStep.packetLabel}
-                </text>
+                  {/* Subtle directional orientation / glow */}
+                  <g transform={`rotate(${angleDeg})`}>
+                    <line
+                      x1={-14}
+                      y1={0}
+                      x2={14}
+                      y2={0}
+                      stroke={isDropped ? 'rgba(239, 68, 68, 0.4)' : 'rgba(14, 165, 233, 0.4)'}
+                      strokeWidth="10"
+                      strokeLinecap="round"
+                    />
+                  </g>
+
+                  {/* Packet Envelope Body (20x14 px) */}
+                  <rect
+                    x={-10}
+                    y={-7}
+                    width={20}
+                    height={14}
+                    rx={2.5}
+                    ry={2.5}
+                    className="rnlv-packet-envelope-body"
+                    fill={isDropped && hasArrived ? 'var(--rnlv-pulse-dropped)' : '#0ea5e9'}
+                  />
+                  {/* Flap lines for envelope */}
+                  <path
+                    d="M -10 -7 L 0 1 L 10 -7"
+                    className="rnlv-packet-envelope-flap"
+                  />
+                  <line
+                    x1={-10}
+                    y1={7}
+                    x2={-3}
+                    y2={0}
+                    className="rnlv-packet-envelope-crease"
+                  />
+                  <line
+                    x1={10}
+                    y1={7}
+                    x2={3}
+                    y2={0}
+                    className="rnlv-packet-envelope-crease"
+                  />
+
+                  {/* Monospace label tag floating directly above envelope */}
+                  <g transform="translate(0, -16)">
+                    <rect
+                      x={-packetTextWidth / 2}
+                      y={-8}
+                      width={packetTextWidth}
+                      height={14}
+                      rx={3}
+                      ry={3}
+                      className="rnlv-packet-tag-pill"
+                    />
+                    <text
+                      x={0}
+                      y={2}
+                      textAnchor="middle"
+                      className="rnlv-packet-tag-text"
+                    >
+                      {activeStep.packetLabel}
+                    </text>
+                  </g>
+                </g>
+
+                {/* Destination Arrival Marker (When packet reaches destination or finished) */}
+                {hasArrived && (
+                  <g
+                    transform={`translate(${destPortX}, ${destPortY})`}
+                    className={`rnlv-dest-badge ${isDropped ? 'dropped' : 'delivered'}`}
+                    data-testid="dest-arrival-marker"
+                  >
+                    {/* Pulsing ring animation */}
+                    <circle
+                      cx={0}
+                      cy={0}
+                      r={14}
+                      className={`rnlv-dest-ring ${isDropped ? 'dropped' : 'delivered'}`}
+                    />
+
+                    {/* Completion Badge Pill */}
+                    <circle
+                      cx={0}
+                      cy={0}
+                      r={9}
+                      fill={isDropped ? 'var(--rnlv-pulse-dropped)' : 'var(--rnlv-pulse-delivered)'}
+                      stroke="#ffffff"
+                      strokeWidth={1.5}
+                    />
+
+                    {/* Green checkmark or Red cross glyph */}
+                    {isDropped ? (
+                      <path
+                        d="M -3.5 -3.5 L 3.5 3.5 M 3.5 -3.5 L -3.5 3.5"
+                        stroke="#ffffff"
+                        strokeWidth={1.8}
+                        strokeLinecap="round"
+                        data-testid="dest-icon-dropped"
+                      />
+                    ) : (
+                      <path
+                        d="M -3.5 0 L -1 3 L 4 -3"
+                        fill="none"
+                        stroke="#ffffff"
+                        strokeWidth={1.8}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        data-testid="dest-icon-delivered"
+                      />
+                    )}
+                  </g>
+                )}
               </g>
             );
           })()
