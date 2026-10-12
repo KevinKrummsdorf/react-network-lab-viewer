@@ -52,6 +52,35 @@ export interface NetworkLink {
   status?: LinkStatus;
 }
 
+export interface Layer2Header {
+  srcMac: string;
+  dstMac: string;
+  etherType: 'IPv4' | 'ARP' | '802.1Q' | 'LLDP' | 'EAPOL' | string;
+  vlanId?: number;
+}
+
+export interface Layer3Header {
+  srcIp: string;
+  dstIp: string;
+  protocol: 'ICMP' | 'TCP' | 'UDP' | 'OSPF' | string;
+  ttl?: number;
+}
+
+export interface Layer4Header {
+  srcPort?: number;
+  dstPort?: number;
+  flags?: string[]; // e.g. ['SYN', 'ACK']
+  typeOrCode?: string; // e.g. 'Echo Request (Type 8)' for ICMP
+  payloadSummary?: string;
+}
+
+export interface PduDetails {
+  layer2?: Layer2Header;
+  layer3?: Layer3Header;
+  layer4?: Layer4Header;
+  notes?: string;
+}
+
 export interface SimulationStep {
   step: number;
   title: string;
@@ -66,6 +95,7 @@ export interface SimulationStep {
     deviceId: string;
     message: string;
   };
+  pdu?: PduDetails;
 }
 
 export interface LabScenarioData {

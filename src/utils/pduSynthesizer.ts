@@ -1,0 +1,259 @@
+import { SimulationStep, NetworkDevice, NetworkLink, PduDetails } from '../types';
+
+/**
+ * Deterministically generates a plausible MAC address if none is present in device configs.
+ */
+function generateFallbackMac(deviceId: string, isRouterOrSwitch = false): string {
+  let hash = 0;
+  for (let i = 0; i < deviceId.length; i++) {
+    hash = (hash << 5) - hash + deviceId.charCodeAt(i);
+    hash |= 0;
+  }
+  const b1 = Math.abs(hash & 0xff).toString(16).padStart(2, '0');
+  const b2 = Math.abs((hash >> 8) & 0xff).toString(16).padStart(2, '0');
+  const b3 = Math.abs((hash >> 16) & 0xff).toString(16).padStart(2, '0');
+
+  if (isRouterOrSwitch) {
+    return `00:0C:CF:${b1.toUpperCase()}:${b2.toUpperCase()}:${b3.toUpperCase()}`;
+  }
+  return `00:50:79:${b1.toUpperCase()}:${b2.toUpperCase()}:${b3.toUpperCase()}`;
+}
+
+/**
+ * Extracts a MAC address from device configs if available.
+ */
+function extractDeviceMac(device?: NetworkDevice): string {
+  if (!device) return '00:50:79:00:00:01';
+
+  if (device.configs) {
+    for (const cfg of device.configs) {
+      // Look for physical address in ipconfig / ifconfig / cisco show mac
+      const macMatch = cfg.content.match(/(?:Physical Address|ether|Last Source Address.*?)\s*[:.]\s*([0-9a-fA-F.:]{12,17})/i);
+      if (macMatch && macMatch[1]) {
+        const raw = macMatch[1].trim();
+        // Convert Cisco 0050.7966.6801 format to standard 00:50:79:66:68:01
+        if (raw.includes('.') && raw.length === 14) {
+          const clean = raw.replace(/\./g, '');
+          return `${clean.slice(0, 2)}:${clean.slice(2, 4)}:${clean.slice(4, 6)}:${clean.slice(6, 8)}:${clean.slice(8, 10)}:${clean.slice(10, 12)}`.toUpperCase();
+        }
+        return raw.toUpperCase();
+      }
+    }
+  }
+
+  const isInfra = device.type === 'router' || device.type === 'switch' || device.type === 'multilayer-switch';
+  return generateFallbackMac(device.id, isInfra);
+}
+
+/**
+ * Extracts an IPv4 address from device configs if available.
+ */
+function extractDeviceIp(device?: NetworkDevice, fallbackIp = '192.168.10.1'): string {
+  if (!device) return fallbackIp;
+
+  if (device.configs) {
+    for (const cfg of device.configs) {
+      // Look for IPv4 in ipconfig / ifconfig / show ip int br
+      const ipMatch = cfg.content.match(/(?:IPv4 Address|inet|IP-Address|\bip address)\s*(?:\. )*[:\s]\s*([0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3})/i);
+      if (ipMatch && ipMatch[1]) {
+        return ipMatch[1].trim();
+      }
+    }
+  }
+
+  return fallbackIp;
+}
+
+/**
+ * Synthesizes realistic protocol headers (Layer 2, 3, 4) derived from simulation step endpoints.
+ * Covers ARP, ICMP, DHCP, 802.1X EAPoL, 802.1Q trunk, and TCP/UDP transport.
+ */
+export function synthesizePdu(
+  step: SimulationStep,
+  devices: NetworkDevice[] = [],
+  _links: NetworkLink[] = []
+): PduDetails {
+  const srcDev = devices.find((d) => d.id === step.source);
+  const tgtDev = devices.find((d) => d.id === step.target);
+
+  const srcMac = extractDeviceMac(srcDev);
+  const tgtMac = extractDeviceMac(tgtDev);
+
+  const srcIp = extractDeviceIp(srcDev, '192.168.10.15');
+  const dstIp = extractDeviceIp(tgtDev, '192.168.10.1');
+  const tgtIp = dstIp;
+
+  const label = (step.packetLabel || '').toLowerCase();
+  const title = (step.title || '').toLowerCase();
+  const explanation = (step.explanation || '').toLowerCase();
+
+  // 1. ARP Protocol (Broadcast probe / announcement)
+  if (label.includes('arp') || title.includes('arp')) {
+    return {
+      layer2: {
+        srcMac,
+        dstMac: 'FF:FF:FF:FF:FF:FF',
+        etherType: 'ARP'
+      },
+      layer3: {
+        srcIp,
+        dstIp,
+        protocol: 'ARP'
+      },
+      notes: `ARP Request: Who has ${tgtIp}? Tell ${srcIp}`
+    };
+  }
+
+  // 2. DHCP / BOOTP Protocol
+  if (label.includes('dhcp') || title.includes('dhcp') || label.includes('bootp')) {
+    return {
+      layer2: {
+        srcMac,
+        dstMac: 'FF:FF:FF:FF:FF:FF',
+        etherType: 'IPv4'
+      },
+      layer3: {
+        srcIp: '0.0.0.0',
+        dstIp: '255.255.255.255',
+        protocol: 'UDP',
+        ttl: 128
+      },
+      layer4: {
+        srcPort: 68,
+        dstPort: 67,
+        payloadSummary: 'DHCP Discover (Option 53 = Discover)'
+      },
+      notes: 'Bootstrap Protocol (BOOTP) / Dynamic Host Configuration Protocol'
+    };
+  }
+
+  // 3. 802.1X / EAPoL (Extensible Authentication Protocol over LAN)
+  if (label.includes('802.1x') || label.includes('eap') || title.includes('802.1x') || title.includes('eapol')) {
+    return {
+      layer2: {
+        srcMac,
+        dstMac: '01:80:C2:00:00:03', // PAE Group Address
+        etherType: 'EAPOL'
+      },
+      notes: 'IEEE 802.1X EAPOL-Start / EAP-Response Identity Frame'
+    };
+  }
+
+  // 4. 802.1Q Tagged VLAN Trunk Frame
+  if (label.includes('802.1q') || label.includes('trunk') || title.includes('trunk') || title.includes('802.1q')) {
+    return {
+      layer2: {
+        srcMac,
+        dstMac: tgtMac,
+        etherType: '802.1Q',
+        vlanId: 10
+      },
+      layer3: {
+        srcIp,
+        dstIp,
+        protocol: 'IPv4',
+        ttl: 64
+      },
+      notes: '802.1Q Virtual LAN Tagged Frame (VLAN ID: 10, Priority: Best Effort)'
+    };
+  }
+
+  // 5. TCP / HTTP Traffic
+  if (label.includes('tcp') || label.includes('http') || label.includes('syn') || title.includes('tcp') || title.includes('http')) {
+    return {
+      layer2: {
+        srcMac,
+        dstMac: tgtMac,
+        etherType: 'IPv4'
+      },
+      layer3: {
+        srcIp,
+        dstIp,
+        protocol: 'TCP',
+        ttl: 64
+      },
+      layer4: {
+        srcPort: 49152,
+        dstPort: 80,
+        flags: ['SYN'],
+        payloadSummary: 'HTTP Connection Request (Flags: [SYN], Window Size: 65535)'
+      },
+      notes: 'Transmission Control Protocol (TCP 3-Way Handshake SYN segment)'
+    };
+  }
+
+  // 6. Security Violation or Dropped Frame
+  if (step.result === 'dropped' || title.includes('violation') || explanation.includes('violation')) {
+    return {
+      layer2: {
+        srcMac,
+        dstMac: tgtMac,
+        etherType: 'IPv4'
+      },
+      layer3: {
+        srcIp,
+        dstIp,
+        protocol: 'ICMP',
+        ttl: 64
+      },
+      layer4: {
+        typeOrCode: 'Echo Request (Type 8)',
+        payloadSummary: 'Unauthorized frame drop'
+      },
+      notes: step.explanation || 'Frame dropped due to security policy enforcement'
+    };
+  }
+
+  // 7. Generic IPv4 / ICMP Echo Default
+  return {
+    layer2: {
+      srcMac,
+      dstMac: tgtMac,
+      etherType: 'IPv4'
+    },
+    layer3: {
+      srcIp,
+      dstIp,
+      protocol: 'ICMP',
+      ttl: 64
+    },
+    layer4: {
+      typeOrCode: 'Echo Request (Type 8, Code 0)',
+      payloadSummary: '32 bytes of echo probe payload data'
+    },
+    notes: 'Internet Control Message Protocol (Ping Probe)'
+  };
+}
+
+/**
+ * Resolves the active PDU details for a step, using explicit step.pdu if specified,
+ * or synthesizing realistic defaults derived from step endpoints.
+ */
+export function resolveStepPdu(
+  step?: SimulationStep,
+  devices: NetworkDevice[] = [],
+  links: NetworkLink[] = []
+): PduDetails | undefined {
+  if (!step) return undefined;
+  if (step.pdu) return step.pdu;
+  return synthesizePdu(step, devices, links);
+}
+
+/**
+ * Checks whether a MAC address or associated step is flagged as a security violation (e.g. rogue/spoofed).
+ */
+export function isSecurityViolated(mac?: string, notes?: string, stepResult?: string): boolean {
+  if (!mac && !notes && stepResult !== 'dropped') return false;
+  const lowerMac = (mac || '').toLowerCase();
+  const lowerNotes = (notes || '').toLowerCase();
+
+  return (
+    lowerMac.includes('rogue') ||
+    lowerMac.includes('spoof') ||
+    lowerMac.includes('aa:bb:cc') ||
+    lowerNotes.includes('rogue') ||
+    lowerNotes.includes('spoof') ||
+    lowerNotes.includes('violation') ||
+    lowerNotes.includes('err-disable')
+  );
+}

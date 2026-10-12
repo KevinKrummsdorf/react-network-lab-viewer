@@ -158,39 +158,105 @@ export const campusScenario: LabScenarioData = {
       target: 'sw1',
       packetLabel: 'ARP Request',
       result: 'delivered',
-      explanation: 'Alice sends ARP announcement. Switch records authenticated MAC (0050.7966.6801) on Fa0/1.'
+      explanation: 'Alice sends ARP announcement. Switch records authenticated MAC (0050.7966.6801) on Fa0/1.',
+      pdu: {
+        layer2: {
+          srcMac: '00:50:79:66:68:01',
+          dstMac: 'FF:FF:FF:FF:FF:FF',
+          etherType: 'ARP'
+        },
+        layer3: {
+          srcIp: '192.168.10.15',
+          dstIp: '192.168.10.1',
+          protocol: 'ARP'
+        }
+      }
     },
     {
       step: 2,
-      title: 'Uplink Forwarding to Core Gateway',
-      source: 'sw1',
-      target: 'r1',
-      packetLabel: '802.1Q Trunk Frame',
-      result: 'delivered',
-      explanation: 'Traffic forwarded over 1000BASE-SX multi-mode optical fiber uplink to Core Router gateway.'
-    },
-    {
-      step: 3,
-      title: 'Rogue Device Connects to Fa0/2',
+      title: 'Port-Security Spoofed Frame',
       source: 'pc2',
       target: 'sw1',
-      packetLabel: 'DHCP Discover',
-      result: 'delivered',
-      explanation: 'Unauthorized device with MAC (0050.7966.6803) transmits frame on secured access port Fa0/2.'
-    },
-    {
-      step: 4,
-      title: 'Port-Security Violation Triggered',
-      source: 'sw1',
-      target: 'pc2',
-      packetLabel: 'Violation Drop',
+      packetLabel: 'HTTP SYN (Spoofed)',
       result: 'dropped',
-      explanation: 'Switch detects unauthorized MAC exceeding maximum allowed threshold (1). Interface Fa0/2 transitions to err-disabled.',
+      explanation: 'Unauthorized device with spoofed MAC transmits frame. Source MAC does not match secure sticky table on Fa0/1 -> err-disable triggered.',
       affectedLinkId: 'link-sw1-pc2',
       newLinkStatus: 'err-disabled',
       consoleLog: {
         deviceId: 'sw1',
         message: '%PM-4-ERR_DISABLE: psecure-violation error detected on Fa0/2, putting Fa0/2 in err-disable state'
+      },
+      pdu: {
+        layer2: {
+          srcMac: '00:50:79:AA:BB:CC (Rogue MAC!)',
+          dstMac: '00:0C:CF:88:11:01',
+          etherType: 'IPv4'
+        },
+        layer3: {
+          srcIp: '192.168.10.99',
+          dstIp: '10.0.0.1',
+          protocol: 'TCP',
+          ttl: 64
+        },
+        layer4: {
+          srcPort: 49152,
+          dstPort: 80,
+          flags: ['SYN'],
+          payloadSummary: 'HTTP Connection Request (SYN segment)'
+        },
+        notes: 'Source MAC does not match secure sticky table on Fa0/1 -> err-disable triggered.'
+      }
+    },
+    {
+      step: 3,
+      title: 'Uplink Forwarding to Core Gateway',
+      source: 'sw1',
+      target: 'r1',
+      packetLabel: '802.1Q Trunk Frame',
+      result: 'delivered',
+      explanation: 'Traffic forwarded over 1000BASE-SX multi-mode optical fiber uplink to Core Router gateway.',
+      pdu: {
+        layer2: {
+          srcMac: '00:0C:CF:88:11:01',
+          dstMac: '00:0C:CF:10:00:01',
+          etherType: '802.1Q',
+          vlanId: 10
+        },
+        layer3: {
+          srcIp: '192.168.10.15',
+          dstIp: '10.0.0.1',
+          protocol: 'IPv4',
+          ttl: 64
+        },
+        notes: 'IEEE 802.1Q Encapsulation: VLAN 10 (Corporate Access VLAN)'
+      }
+    },
+    {
+      step: 4,
+      title: 'RADIUS Server Policy Verification',
+      source: 'r1',
+      target: 'srv1',
+      packetLabel: 'RADIUS Access-Request',
+      result: 'delivered',
+      explanation: 'Core Gateway queries FreeRADIUS server for 802.1X authorization policy.',
+      pdu: {
+        layer2: {
+          srcMac: '00:0C:CF:10:00:01',
+          dstMac: '00:50:79:FE:DC:BA',
+          etherType: 'IPv4'
+        },
+        layer3: {
+          srcIp: '192.168.10.1',
+          dstIp: '192.168.10.2',
+          protocol: 'UDP',
+          ttl: 64
+        },
+        layer4: {
+          srcPort: 54112,
+          dstPort: 1812,
+          payloadSummary: 'RADIUS Access-Request (Attribute 1 = "Alice-Workstation")'
+        },
+        notes: 'RFC 2865 Remote Authentication Dial In User Service (RADIUS)'
       }
     }
   ]

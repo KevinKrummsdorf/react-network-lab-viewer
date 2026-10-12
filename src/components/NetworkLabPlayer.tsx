@@ -35,6 +35,7 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [language, setLanguage] = useState<SupportedLanguage>(externalLanguage || 'en');
   const [inspectorWidth, setInspectorWidth] = useState<number>(480);
+  const [inspectorTab, setInspectorTab] = useState<'cli' | 'pdu'>('cli');
   const [isResizing, setIsResizing] = useState<boolean>(false);
 
   const isResizingRef = useRef<boolean>(false);
@@ -175,10 +176,16 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
 
   const handleDeviceSelect = (device: NetworkDevice) => {
     setSelectedDevice(device);
+    setInspectorTab('cli');
     if (onDeviceSelect) {
       onDeviceSelect(device);
     }
   };
+
+  const handlePacketClick = useCallback((_step?: unknown) => {
+    setInspectorTab('pdu');
+    setInspectorWidth((prev) => Math.max(prev, 480));
+  }, []);
 
   const handleDeviceMove = (deviceId: string, x: number, y: number) => {
     setDevicePositions((prev) => ({
@@ -332,6 +339,7 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
           linkStatusOverrides={linkStatusOverrides}
           animationProgress={activeStep ? animationProgress : 0}
           isPacketAnimating={isAnimating}
+          onPacketClick={handlePacketClick}
         />
 
         {/* Interactive Splitter Handle for Resizing CLI Inspector */}
@@ -353,6 +361,11 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
           syslogs={syslogs}
           language={language}
           width={inspectorWidth}
+          activeTab={inspectorTab}
+          onTabChange={setInspectorTab}
+          activeStep={activeStep}
+          devices={currentDevices}
+          links={labData.links}
         />
       </div>
     </div>

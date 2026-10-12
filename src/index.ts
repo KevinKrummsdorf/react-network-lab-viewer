@@ -8,6 +8,8 @@ export * from './components/LanguageSelector';
 export * from './components/icons/flags';
 export * from './i18n/translations';
 export * from './components/ErrorDisplay';
+export * from './components/PduInspector';
+export * from './utils/pduSynthesizer';
 export * from './components/NetworkLabPlayer';
 
 import './theme/theme.css';

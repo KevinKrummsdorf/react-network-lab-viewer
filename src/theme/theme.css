@@ -778,3 +778,299 @@
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* ==========================================================================
+   INSPECTOR DUAL-TAB NAVIGATION & PDU INSPECTOR (WIRESHARK-STYLE)
+   ========================================================================== */
+
+.rnlv-inspector-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.rnlv-inspector-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 5px 10px;
+  color: var(--rnlv-text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.rnlv-inspector-tab-btn:hover {
+  color: var(--rnlv-text-primary);
+  background-color: var(--rnlv-bg-tertiary);
+}
+
+.rnlv-inspector-tab-btn.active {
+  color: #ffffff;
+  background-color: var(--rnlv-cisco-blue);
+  border-color: var(--rnlv-cisco-blue);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.rnlv-pdu-step-indicator {
+  font-size: 0.68rem;
+  background-color: rgba(0, 0, 0, 0.3);
+  padding: 1px 6px;
+  border-radius: 9999px;
+  color: #38bdf8;
+  font-family: ui-monospace, monospace;
+}
+
+.rnlv-inspector-tab-btn.active .rnlv-pdu-step-indicator {
+  background-color: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+/* Wireshark PDU Inspector Panel */
+.rnlv-pdu-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.rnlv-pdu-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--rnlv-text-muted);
+  font-size: 0.85rem;
+  text-align: center;
+  padding: 32px 16px;
+}
+
+.rnlv-pdu-tier {
+  background-color: var(--rnlv-bg-terminal);
+  border: 1px solid var(--rnlv-border-default);
+  border-radius: 6px;
+  overflow: hidden;
+  transition: border-color 0.15s ease;
+}
+
+.rnlv-pdu-tier:hover {
+  border-color: var(--rnlv-border-accent);
+}
+
+.rnlv-pdu-tier-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background-color: #0b1120;
+  border: none;
+  border-bottom: 1px solid var(--rnlv-border-subtle);
+  color: var(--rnlv-text-primary);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  user-select: none;
+  gap: 8px;
+  transition: background-color 0.15s ease;
+}
+
+.rnlv-pdu-tier-header:hover {
+  background-color: #111a2e;
+}
+
+.rnlv-pdu-tier-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rnlv-pdu-tier-icon {
+  color: var(--rnlv-accent-teal);
+  flex-shrink: 0;
+}
+
+.rnlv-pdu-tier-body {
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background-color: var(--rnlv-bg-terminal);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.rnlv-pdu-field-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px dashed rgba(51, 65, 85, 0.4);
+  padding-bottom: 4px;
+}
+
+.rnlv-pdu-field-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.rnlv-pdu-field-key {
+  color: var(--rnlv-text-muted);
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.rnlv-pdu-field-val {
+  color: var(--rnlv-text-primary);
+  text-align: right;
+  word-break: break-all;
+}
+
+/* Wireshark Values Highlighting */
+.rnlv-pdu-mac-highlight {
+  color: #4abdac !important;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.rnlv-pdu-ip-highlight {
+  color: #fb923c !important;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.rnlv-pdu-highlight-proto {
+  color: #38bdf8 !important;
+  font-weight: 600;
+}
+
+.rnlv-pdu-port-highlight {
+  color: #c084fc !important;
+  font-weight: 700;
+}
+
+.rnlv-pdu-vlan-tag {
+  color: #34d399 !important;
+  font-weight: 700;
+}
+
+.rnlv-pdu-flag-pill {
+  display: inline-block;
+  padding: 1px 5px;
+  background-color: #1e293b;
+  color: #38bdf8;
+  border: 1px solid #334155;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.rnlv-pdu-protocol-badge {
+  font-size: 0.7rem;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background-color: var(--rnlv-bg-tertiary);
+  color: #38bdf8;
+  font-weight: 700;
+}
+
+.rnlv-pdu-verdict-badge {
+  font-size: 0.68rem;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.rnlv-pdu-verdict-badge.delivered {
+  background-color: rgba(34, 197, 94, 0.2);
+  color: #4ade80;
+  border: 1px solid rgba(34, 197, 94, 0.4);
+}
+
+.rnlv-pdu-verdict-badge.dropped {
+  background-color: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+}
+
+/* Security-violated Fields & Rogue MAC Badges */
+.rnlv-security-violation-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background-color: #7f1d1d;
+  color: #fecaca;
+  border: 1px solid #ef4444;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  animation: rnlv-security-pulse 2s infinite;
+}
+
+@keyframes rnlv-security-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(239, 68, 68, 0);
+  }
+}
+
+.rnlv-pdu-notes-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  background-color: #0f172a;
+  border: 1px solid var(--rnlv-border-default);
+  border-left: 3px solid var(--rnlv-cisco-blue);
+  border-radius: 4px;
+  padding: 10px 12px;
+  color: var(--rnlv-text-primary);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.rnlv-pdu-notes-card.violation {
+  background-color: rgba(69, 10, 10, 0.4);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  border-left: 3px solid #ef4444;
+  color: #fca5a5;
+}
+
+/* Interactive Canvas Packet Envelope & Micro-Tooltip */
+.rnlv-packet-clickable {
+  cursor: pointer !important;
+}
+
+.rnlv-packet-clickable:hover .rnlv-packet-envelope-body {
+  filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.9));
+}
+
+.rnlv-packet-tooltip-bg {
+  fill: rgba(15, 23, 42, 0.95);
+  stroke: var(--rnlv-accent-teal);
+  stroke-width: 1;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.7));
+}
+
+.rnlv-packet-tooltip-text {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 8.5px;
+  font-weight: 700;
+  fill: #fb923c;
+  letter-spacing: 0.5px;
+}
+

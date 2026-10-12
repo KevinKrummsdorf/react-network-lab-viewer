@@ -124,4 +124,108 @@ describe('parseLabScenario', () => {
       expect(res.error).toContain('Duplicate device id');
     }
   });
+
+  it('validates scenario with complete step.pdu block successfully', () => {
+    const scenarioWithPdu: LabScenarioData = {
+      ...validData,
+      steps: [
+        {
+          step: 1,
+          title: 'ARP Broadcast Probe',
+          source: 'r1',
+          target: 'sw1',
+          packetLabel: 'ARP',
+          result: 'delivered',
+          explanation: 'Router sends ARP request.',
+          pdu: {
+            layer2: {
+              srcMac: '00:50:79:66:68:01',
+              dstMac: 'FF:FF:FF:FF:FF:FF',
+              etherType: 'ARP',
+              vlanId: 10
+            },
+            layer3: {
+              srcIp: '192.168.10.15',
+              dstIp: '192.168.10.1',
+              protocol: 'ARP',
+              ttl: 64
+            },
+            layer4: {
+              srcPort: 49152,
+              dstPort: 80,
+              flags: ['SYN'],
+              typeOrCode: 'Echo Request',
+              payloadSummary: 'Test payload'
+            },
+            notes: 'Test packet notes'
+          }
+        }
+      ]
+    };
+
+    const res = parseLabScenario(scenarioWithPdu);
+    expect(res.success).toBe(true);
+    if (res.success) {
+      expect(res.data.steps?.[0].pdu?.layer2?.srcMac).toBe('00:50:79:66:68:01');
+      expect(res.data.steps?.[0].pdu?.layer4?.flags).toEqual(['SYN']);
+    }
+  });
+
+  it('detects invalid PDU fields gracefully', () => {
+    const badPdu = {
+      ...validData,
+      steps: [
+        {
+          step: 1,
+          title: 'Bad PDU Step',
+          source: 'r1',
+          target: 'sw1',
+          packetLabel: 'Test',
+          result: 'delivered',
+          explanation: 'Test',
+          pdu: {
+            layer2: {
+              srcMac: '', // invalid empty
+              dstMac: 'FF:FF:FF:FF:FF:FF',
+              etherType: 'IPv4'
+            }
+          }
+        }
+      ]
+    };
+
+    const res = parseLabScenario(badPdu as unknown as LabScenarioData);
+    expect(res.success).toBe(false);
+    if (!res.success) {
+      expect(res.error).toContain('pdu.layer2.srcMac');
+    }
+  });
+
+  it('detects out-of-range port numbers in PDU layer4', () => {
+    const badPort = {
+      ...validData,
+      steps: [
+        {
+          step: 1,
+          title: 'Bad Port',
+          source: 'r1',
+          target: 'sw1',
+          packetLabel: 'Test',
+          result: 'delivered',
+          explanation: 'Test',
+          pdu: {
+            layer4: {
+              srcPort: 999999 // invalid port > 65535
+            }
+          }
+        }
+      ]
+    };
+
+    const res = parseLabScenario(badPort as unknown as LabScenarioData);
+    expect(res.success).toBe(false);
+    if (!res.success) {
+      expect(res.error).toContain('pdu.layer4.srcPort');
+    }
+  });
 });

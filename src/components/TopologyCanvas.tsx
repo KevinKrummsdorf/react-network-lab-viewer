@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState, useCallback, useEffect } from 'react';
 import { NetworkDevice, NetworkLink, SimulationStep, DeviceType } from '../types';
+import { resolveStepPdu } from '../utils/pduSynthesizer';
 import {
   CiscoRouter,
   CiscoSwitch,
@@ -19,6 +20,7 @@ interface TopologyCanvasProps {
   linkStatusOverrides?: Record<string, 'up' | 'down' | 'err-disabled' | 'negotiating'>;
   animationProgress?: number; // 0.0 to 1.0 (default 1.0)
   isPacketAnimating?: boolean;
+  onPacketClick?: (step: SimulationStep) => void;
 }
 
 export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
@@ -30,9 +32,11 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
   activeStep,
   linkStatusOverrides = {},
   animationProgress = 1.0,
-  isPacketAnimating = false
+  isPacketAnimating = false,
+  onPacketClick
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [isPacketHovered, setIsPacketHovered] = useState<boolean>(false);
 
   // Dragging state
   const [draggingDeviceId, setDraggingDeviceId] = useState<string | null>(null);
@@ -427,6 +431,13 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
             const destPortX = x1 + dx * 0.82;
             const destPortY = y1 + dy * 0.82;
 
+            // Resolve PDU information for tooltip badge
+            const stepPdu = resolveStepPdu(activeStep, devices, links);
+            const tooltipSrc = stepPdu?.layer3?.srcIp || stepPdu?.layer2?.srcMac || activeStep.source;
+            const tooltipDst = stepPdu?.layer3?.dstIp || stepPdu?.layer2?.dstMac || activeStep.target;
+            const pduTooltipText = `[PDU: ${tooltipSrc} -> ${tooltipDst}]`;
+            const tooltipPillWidth = Math.max(72, pduTooltipText.length * 6.2 + 16);
+
             return (
               <g
                 data-testid="active-packet-pulse"
@@ -434,10 +445,21 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
               >
                 {/* Traveling Packet Envelope Icon & Badge */}
                 <g
-                  className="rnlv-packet-group"
+                  className="rnlv-packet-group rnlv-packet-clickable"
                   transform={`translate(${px}, ${py})`}
                   data-testid="packet-envelope"
+                  style={{ cursor: 'pointer', pointerEvents: 'auto' }}
+                  onMouseEnter={() => setIsPacketHovered(true)}
+                  onMouseLeave={() => setIsPacketHovered(false)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (onPacketClick) {
+                      onPacketClick(activeStep);
+                    }
+                  }}
                 >
+                  <title data-testid="packet-title-tooltip">{pduTooltipText}</title>
+
                   {/* Subtle directional orientation / glow */}
                   <g transform={`rotate(${angleDeg})`}>
                     <line
@@ -502,6 +524,33 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                       {activeStep.packetLabel}
                     </text>
                   </g>
+
+                  {/* Micro-tooltip badge on hover: [PDU: <srcIp> -> <dstIp>] */}
+                  {isPacketHovered && (
+                    <g
+                      transform="translate(0, -34)"
+                      className="rnlv-packet-micro-tooltip"
+                      data-testid="pdu-micro-tooltip"
+                    >
+                      <rect
+                        x={-tooltipPillWidth / 2}
+                        y={-9}
+                        width={tooltipPillWidth}
+                        height={16}
+                        rx={3}
+                        ry={3}
+                        className="rnlv-packet-tooltip-bg"
+                      />
+                      <text
+                        x={0}
+                        y={3}
+                        textAnchor="middle"
+                        className="rnlv-packet-tooltip-text"
+                      >
+                        {pduTooltipText}
+                      </text>
+                    </g>
+                  )}
                 </g>
 
                 {/* Destination Arrival Marker (When packet reaches destination or finished) */}

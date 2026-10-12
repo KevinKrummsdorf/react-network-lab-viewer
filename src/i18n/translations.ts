@@ -17,6 +17,16 @@ export interface TranslationDictionary {
   syslogBuffer: string;
   validationErrorTitle: string;
   validationErrorDesc: string;
+  tabCli: string;
+  tabPdu: string;
+  pduInspector: string;
+  noActivePacket: string;
+  framePhysical: string;
+  layer2Ethernet: string;
+  layer3Network: string;
+  layer4Transport: string;
+  securityViolation: string;
+  notes: string;
 }
 
 export const translations: Record<SupportedLanguage, TranslationDictionary> = {
@@ -36,7 +46,17 @@ export const translations: Record<SupportedLanguage, TranslationDictionary> = {
     emptyInspectorPrompt: 'Select any network device node on the topology to view live running configurations, interface states, and console logs.',
     syslogBuffer: 'Console Syslog Buffer',
     validationErrorTitle: 'Network Lab Scenario Validation Error',
-    validationErrorDesc: 'The provided lab scenario JSON fails topology schema or referential integrity constraints:'
+    validationErrorDesc: 'The provided lab scenario JSON fails topology schema or referential integrity constraints:',
+    tabCli: 'CLI / Running-Config',
+    tabPdu: 'PDU Header Inspector',
+    pduInspector: 'Wireshark-Style PDU Inspector',
+    noActivePacket: 'No active packet in transit. Advance simulation to inspect packet headers.',
+    framePhysical: 'Frame (Physical Layer)',
+    layer2Ethernet: 'Layer 2 (Ethernet II)',
+    layer3Network: 'Layer 3 (IPv4 / ARP)',
+    layer4Transport: 'Layer 4 (Transport / Payload)',
+    securityViolation: 'SECURITY VIOLATION',
+    notes: 'Packet Dissector Notes'
   },
   de: {
     downloadPkt: '.PKT Herunterladen',
@@ -54,6 +74,16 @@ export const translations: Record<SupportedLanguage, TranslationDictionary> = {
     emptyInspectorPrompt: 'Wählen Sie ein Netzwerkgerät in der Topologie aus, um Konfigurationen, Schnittstellenstatus und Konsolenprotokolle einzusehen.',
     syslogBuffer: 'Konsolen-Syslog-Puffer',
     validationErrorTitle: 'Validierungsfehler im Netzwerklabor-Szenario',
-    validationErrorDesc: 'Das übergebene JSON verletzt das Topologie-Schema oder referenzielle Integritätsprüfungen:'
+    validationErrorDesc: 'Das übergebene JSON verletzt das Topologie-Schema oder referenzielle Integritätsprüfungen:',
+    tabCli: 'CLI / Konfiguration',
+    tabPdu: 'PDU-Header-Inspektor',
+    pduInspector: 'Wireshark-PDU-Inspektor',
+    noActivePacket: 'Kein aktives Paket in Übertragung. Starten Sie die Simulation zur Header-Inspektion.',
+    framePhysical: 'Frame (Bitübertragungsschicht)',
+    layer2Ethernet: 'Layer 2 (Ethernet II)',
+    layer3Network: 'Layer 3 (IPv4 / ARP)',
+    layer4Transport: 'Layer 4 (Transport / Nutzdaten)',
+    securityViolation: 'SICHERHEITSVERLETZUNG',
+    notes: 'Paket-Dissektor-Hinweise'
   }
 };

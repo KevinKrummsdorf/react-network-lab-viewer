@@ -188,6 +188,84 @@ export function parseLabScenario(input: string | LabScenarioData): ParseResult<L
       if (typeof step.target !== 'string' || !deviceIdSet.has(step.target)) {
         return { success: false, error: `Step at index ${i} references invalid target device: "${step.target}"` };
       }
+
+      // Validate optional PDU details block
+      const stepObj = step as Record<string, unknown>;
+      if (stepObj.pdu !== undefined) {
+        if (typeof stepObj.pdu !== 'object' || stepObj.pdu === null || Array.isArray(stepObj.pdu)) {
+          return { success: false, error: `Step at index ${i} has invalid "pdu" block: must be an object` };
+        }
+
+        const pdu = stepObj.pdu as Record<string, unknown>;
+
+        // Validate Layer 2 if provided
+        if (pdu.layer2 !== undefined) {
+          if (typeof pdu.layer2 !== 'object' || pdu.layer2 === null || Array.isArray(pdu.layer2)) {
+            return { success: false, error: `Step at index ${i} "pdu.layer2" must be an object` };
+          }
+          const l2 = pdu.layer2 as Record<string, unknown>;
+          if (typeof l2.srcMac !== 'string' || !l2.srcMac.trim()) {
+            return { success: false, error: `Step at index ${i} "pdu.layer2.srcMac" must be a non-empty string` };
+          }
+          if (typeof l2.dstMac !== 'string' || !l2.dstMac.trim()) {
+            return { success: false, error: `Step at index ${i} "pdu.layer2.dstMac" must be a non-empty string` };
+          }
+          if (typeof l2.etherType !== 'string' || !l2.etherType.trim()) {
+            return { success: false, error: `Step at index ${i} "pdu.layer2.etherType" must be a non-empty string` };
+          }
+          if (l2.vlanId !== undefined && (typeof l2.vlanId !== 'number' || isNaN(l2.vlanId) || l2.vlanId < 0 || l2.vlanId > 4095)) {
+            return { success: false, error: `Step at index ${i} "pdu.layer2.vlanId" must be an integer between 0 and 4095` };
+          }
+        }
+
+        // Validate Layer 3 if provided
+        if (pdu.layer3 !== undefined) {
+          if (typeof pdu.layer3 !== 'object' || pdu.layer3 === null || Array.isArray(pdu.layer3)) {
+            return { success: false, error: `Step at index ${i} "pdu.layer3" must be an object` };
+          }
+          const l3 = pdu.layer3 as Record<string, unknown>;
+          if (typeof l3.srcIp !== 'string' || !l3.srcIp.trim()) {
+            return { success: false, error: `Step at index ${i} "pdu.layer3.srcIp" must be a non-empty string` };
+          }
+          if (typeof l3.dstIp !== 'string' || !l3.dstIp.trim()) {
+            return { success: false, error: `Step at index ${i} "pdu.layer3.dstIp" must be a non-empty string` };
+          }
+          if (typeof l3.protocol !== 'string' || !l3.protocol.trim()) {
+            return { success: false, error: `Step at index ${i} "pdu.layer3.protocol" must be a non-empty string` };
+          }
+          if (l3.ttl !== undefined && (typeof l3.ttl !== 'number' || isNaN(l3.ttl) || l3.ttl < 0 || l3.ttl > 255)) {
+            return { success: false, error: `Step at index ${i} "pdu.layer3.ttl" must be an integer between 0 and 255` };
+          }
+        }
+
+        // Validate Layer 4 if provided
+        if (pdu.layer4 !== undefined) {
+          if (typeof pdu.layer4 !== 'object' || pdu.layer4 === null || Array.isArray(pdu.layer4)) {
+            return { success: false, error: `Step at index ${i} "pdu.layer4" must be an object` };
+          }
+          const l4 = pdu.layer4 as Record<string, unknown>;
+          if (l4.srcPort !== undefined && (typeof l4.srcPort !== 'number' || isNaN(l4.srcPort) || l4.srcPort < 0 || l4.srcPort > 65535)) {
+            return { success: false, error: `Step at index ${i} "pdu.layer4.srcPort" must be an integer between 0 and 65535` };
+          }
+          if (l4.dstPort !== undefined && (typeof l4.dstPort !== 'number' || isNaN(l4.dstPort) || l4.dstPort < 0 || l4.dstPort > 65535)) {
+            return { success: false, error: `Step at index ${i} "pdu.layer4.dstPort" must be an integer between 0 and 65535` };
+          }
+          if (l4.flags !== undefined && (!Array.isArray(l4.flags) || !l4.flags.every((f) => typeof f === 'string'))) {
+            return { success: false, error: `Step at index ${i} "pdu.layer4.flags" must be an array of strings` };
+          }
+          if (l4.typeOrCode !== undefined && typeof l4.typeOrCode !== 'string') {
+            return { success: false, error: `Step at index ${i} "pdu.layer4.typeOrCode" must be a string` };
+          }
+          if (l4.payloadSummary !== undefined && typeof l4.payloadSummary !== 'string') {
+            return { success: false, error: `Step at index ${i} "pdu.layer4.payloadSummary" must be a string` };
+          }
+        }
+
+        // Validate notes if provided
+        if (pdu.notes !== undefined && typeof pdu.notes !== 'string') {
+          return { success: false, error: `Step at index ${i} "pdu.notes" must be a string` };
+        }
+      }
     }
   }
 
