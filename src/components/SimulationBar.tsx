@@ -1,5 +1,5 @@
 import React from 'react';
-import { SimulationStep } from '../types';
+import { SimulationStep, ScenarioVariant, SimulationVariantMode } from '../types';
 import { Play, RotateCcw, Download, ChevronRight, Activity, Maximize2, Minimize2, Plus, Minus } from 'lucide-react';
 import { LanguageSelector } from './LanguageSelector';
 import { SupportedLanguage, translations } from '../i18n/translations';
@@ -23,6 +23,9 @@ interface SimulationBarProps {
   onZoomIn?: () => void;
   onZoomOut?: () => void;
   onZoomReset?: () => void;
+  variants?: ScenarioVariant[];
+  activeVariant?: SimulationVariantMode;
+  onVariantChange?: (variant: SimulationVariantMode) => void;
 }
 
 export const SimulationBar: React.FC<SimulationBarProps> = ({
@@ -43,12 +46,16 @@ export const SimulationBar: React.FC<SimulationBarProps> = ({
   zoom,
   onZoomIn,
   onZoomOut,
-  onZoomReset
+  onZoomReset,
+  variants,
+  activeVariant = 'vulnerable',
+  onVariantChange
 }) => {
   const t = translations[language] || translations.en;
   const hasSteps = steps.length > 0;
   const isFinished = hasSteps && currentStepIndex >= steps.length - 1;
   const currentStep = hasSteps && currentStepIndex >= 0 ? steps[currentStepIndex] : null;
+  const activeVariantObj = variants?.find((v) => v.id === activeVariant) || variants?.[0];
 
   return (
     <header className="rnlv-sim-bar" data-testid="simulation-bar">
@@ -64,6 +71,47 @@ export const SimulationBar: React.FC<SimulationBarProps> = ({
         </div>
 
         <div className="rnlv-sim-controls">
+          {/* Cyber-styled Segmented Switch for Scenario Mode (Attack vs. Defense) */}
+          {variants && variants.length > 1 && (
+            <div className="rnlv-variant-switcher" data-testid="variant-switcher">
+              <div
+                className="rnlv-variant-toggle"
+                data-testid="variant-toggle"
+                role="radiogroup"
+                aria-label="Simulation Mode"
+              >
+                {variants.map((v) => {
+                  const isActive = v.id === activeVariant;
+                  const isVulnerable = v.id === 'vulnerable';
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={isActive}
+                      className={`rnlv-variant-btn rnlv-variant-btn-${v.id} ${isActive ? 'active' : ''}`}
+                      onClick={() => onVariantChange?.(v.id)}
+                      data-testid={`variant-btn-${v.id}`}
+                      title={v.description || v.label}
+                    >
+                      <span className="rnlv-variant-btn-icon">{isVulnerable ? '⚔️' : '🛡️'}</span>
+                      <span className="rnlv-variant-btn-label">{v.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {activeVariantObj && (
+                <span
+                  className={`rnlv-variant-badge rnlv-variant-badge-${activeVariant}`}
+                  data-testid="variant-badge"
+                >
+                  {activeVariantObj.badgeText || (activeVariant === 'hardened' ? 'DEFENSE MODE' : 'ATTACK MODE')}
+                </span>
+              )}
+            </div>
+          )}
+
           {onLanguageChange && (
             <LanguageSelector
               currentLanguage={language}

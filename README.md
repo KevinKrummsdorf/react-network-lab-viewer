@@ -258,9 +258,31 @@ The topology canvas provides fluid CAD/Packet Tracer-style vector navigation:
 | `devices` | `NetworkDevice[]` | **Yes** | Array of devices (`id`, `name`, `type`, `x`, `y`, `configs`, `initialState`) |
 | `devices[].initialState` | `DeviceCommandOutput[]` | No | Default operational CLI commands (`command`, `output`) before simulation starts |
 | `links` | `NetworkLink[]` | **Yes** | Array of links (`id`, `source`, `target`, `cableType`, `standard`, `status`) |
-| `steps` | `SimulationStep[]`| No | Step-by-step packet animation & violation sequence |
+| `steps` | `SimulationStep[]`| No | Step-by-step packet animation & violation sequence (fallback for single-track scenarios) |
 | `steps[].pdu` | `PduDetails` | No | Structured Layer 2, Layer 3, and Layer 4 protocol headers |
 | `steps[].deviceStates` | `DeviceStepState[]` | No | Dynamic operational state updates applied when this step is reached |
+| `variants` | `ScenarioVariant[]` | No | Multi-mode scenario execution branches (`vulnerable` vs `hardened`) |
+| `variants[].id` | `'vulnerable' \| 'hardened'` | **Yes** | Variant identifier mode |
+| `variants[].label` | `string` | **Yes** | Human-readable mode label displayed in segmented pill switch |
+| `variants[].badgeText` | `string` | No | Policy state badge label (e.g. `POLICY: UNRESTRICTED`, `POLICY: HARDENED`) |
+| `variants[].deviceOverrides` | `Array<{ deviceId, configs?, initialState? }>` | No | Variant-specific device config and CLI operational state overrides |
+| `defaultVariant` | `'vulnerable' \| 'hardened'` | No | Initial active scenario variant (defaults to `'vulnerable'`) |
+
+---
+
+## ⚔️ vs. 🛡️ Attack-Mode vs. Defense-Mode (Interactive Scenario & Hardening Toggle)
+
+The simulation engine supports dual-scenario comparison branching:
+1. **Branch A: "vulnerable" / Attack**:
+   - Baseline vulnerability exploited (e.g. CAM overflow / MAC spoofing, unauthenticated 802.1X, open access ports).
+   - Attack traffic successfully breaches network boundaries and flows to core gateways.
+2. **Branch B: "hardened" / Defense**:
+   - Mitigations actively enforced (e.g. Port-Security with violation shutdown, DHCP Snooping / DAI, ACLs).
+   - Switch drops rogue packets, triggers syslog alarms (`%PM-4-ERR_DISABLE`), and shuts down compromised switchports.
+3. **Cyber-Styled Segmented Switch in SimulationBar**:
+   - Prominent toggle between `⚔️ Attack / Ungehärtet` (rose/crimson glow) and `🛡️ Defense / Gehärtet` (teal/emerald glow).
+   - Seamless hot-reloading: immediately resets transient link states, clears syslog buffers, resets the step runner, and applies variant `deviceOverrides` to device configs and CLI states.
+   - Backward-compatible: auto-hides when a scenario does not define multiple variants.
 
 ### Coordinate System
 Device coordinates (`x`, `y`) are specified as percentage values from `0` to `100`:

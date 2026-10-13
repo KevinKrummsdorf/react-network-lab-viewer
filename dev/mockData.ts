@@ -164,6 +164,321 @@ export const campusScenario: LabScenarioData = {
       status: 'up'
     }
   ],
+  defaultVariant: 'hardened',
+  variants: [
+    {
+      id: 'vulnerable',
+      label: 'Ungehärtet (CAM Overflow / Spoofing)',
+      description: 'Ohne Port-Security akzeptiert der Switch beliebige MAC-Frames und flutet sie ins Netzwerk.',
+      badgeText: 'UNPROTECTED',
+      deviceOverrides: [
+        {
+          deviceId: 'sw1',
+          configs: [
+            {
+              title: 'show running-config interface FastEthernet0/1',
+              content: 'interface FastEthernet0/1\n description Workstation-Alice\n switchport mode access\n switchport access vlan 10\n! (Port-Security disabled / no port-security)\n spanning-tree portfast'
+            },
+            {
+              title: 'show interfaces status',
+              content: 'Port      Name               Status       Vlan       Duplex  Speed Type\nGi0/1     Uplink-to-R1       connected    trunk      full    1000  1000BASE-SX\nFa0/1     Workstation-Alice  connected    10         full     100  100BASE-TX\nFa0/2     Guest-Drop         connected    10         full     100  100BASE-TX'
+            }
+          ],
+          initialState: [
+            {
+              command: 'show port-security interface Fa0/1',
+              output: 'Port Security              : Disabled\nPort Status                : Unsecure\nViolation Mode             : None\nMaximum MAC Addresses      : N/A\nTotal MAC Addresses        : 0'
+            },
+            {
+              command: 'show mac address-table',
+              output: '          Mac Address Table\n-------------------------------------------\n\nVlan    Mac Address       Type        Ports\n----    -----------       --------    -----\nTotal Mac Addresses for this criterion: 0'
+            },
+            {
+              command: 'show interfaces status',
+              output: 'Port      Name               Status       Vlan       Duplex  Speed Type\nGi0/1     Uplink-to-R1       connected    trunk      full    1000  1000BASE-SX\nFa0/1     Workstation-Alice  connected    10         full     100  100BASE-TX\nFa0/2     Guest-Drop         connected    10         full     100  100BASE-TX'
+            }
+          ]
+        }
+      ],
+      steps: [
+        {
+          step: 1,
+          title: 'Legitimate Station ARP Probe',
+          source: 'pc1',
+          target: 'sw1',
+          packetLabel: 'ARP Request',
+          result: 'delivered',
+          explanation: 'Alice sends ARP announcement. Switch records authenticated MAC (0050.7966.6801) on Fa0/1.',
+          pdu: {
+            layer2: {
+              srcMac: '00:50:79:66:68:01',
+              dstMac: 'FF:FF:FF:FF:FF:FF',
+              etherType: 'ARP'
+            },
+            layer3: {
+              srcIp: '192.168.10.15',
+              dstIp: '192.168.10.1',
+              protocol: 'ARP'
+            }
+          },
+          deviceStates: [
+            {
+              deviceId: 'sw1',
+              commands: [
+                {
+                  command: 'show mac address-table',
+                  output: '          Mac Address Table\n-------------------------------------------\n\nVlan    Mac Address       Type        Ports\n----    -----------       --------    -----\n  10    0050.7966.6801    DYNAMIC     Fa0/1\nTotal Mac Addresses for this criterion: 1'
+                }
+              ]
+            }
+          ]
+        },
+        {
+          step: 2,
+          title: 'Spoofed MAC Frame Inundation (Attack)',
+          source: 'pc2',
+          target: 'sw1',
+          packetLabel: 'HTTP SYN (Spoofed)',
+          result: 'delivered',
+          explanation: 'Ohne Port-Security akzeptiert der Switch den Frame. Der Angreifer infiltriert das Subnetz.',
+          pdu: {
+            layer2: {
+              srcMac: '00:50:79:AA:BB:CC (Rogue MAC!)',
+              dstMac: '00:0C:CF:88:11:01',
+              etherType: 'IPv4'
+            },
+            layer3: {
+              srcIp: '192.168.10.99',
+              dstIp: '10.0.0.1',
+              protocol: 'TCP',
+              ttl: 64
+            },
+            layer4: {
+              srcPort: 49152,
+              dstPort: 80,
+              flags: ['SYN'],
+              payloadSummary: 'HTTP Connection Request (SYN segment)'
+            },
+            notes: 'Ohne Port-Security akzeptiert der Switch den Frame. Der Angreifer infiltriert das Subnetz.'
+          },
+          deviceStates: [
+            {
+              deviceId: 'sw1',
+              commands: [
+                {
+                  command: 'show mac address-table',
+                  output: '          Mac Address Table\n-------------------------------------------\n\nVlan    Mac Address       Type        Ports\n----    -----------       --------    -----\n  10    0050.7966.6801    DYNAMIC     Fa0/1\n  10    0050.79aa.bbcc    DYNAMIC     Fa0/2\nTotal Mac Addresses for this criterion: 2'
+                },
+                {
+                  command: 'show interfaces status',
+                  output: 'Port      Name               Status       Vlan       Duplex  Speed Type\nGi0/1     Uplink-to-R1       connected    trunk      full    1000  1000BASE-SX\nFa0/1     Workstation-Alice  connected    10         full     100  100BASE-TX\nFa0/2     Guest-Drop         connected    10         full     100  100BASE-TX'
+                }
+              ]
+            }
+          ]
+        },
+        {
+          step: 3,
+          title: 'Uplink Forwarding to Core Gateway',
+          source: 'sw1',
+          target: 'r1',
+          packetLabel: '802.1Q Trunk Frame',
+          result: 'delivered',
+          explanation: 'Switch floods frame out Gi0/0/1 to Core Router gateway.',
+          pdu: {
+            layer2: {
+              srcMac: '00:0C:CF:88:11:01',
+              dstMac: '00:0C:CF:10:00:01',
+              etherType: '802.1Q',
+              vlanId: 10
+            },
+            layer3: {
+              srcIp: '192.168.10.99',
+              dstIp: '10.0.0.1',
+              protocol: 'TCP',
+              ttl: 63
+            },
+            notes: 'Angreifer-Traffic wird über den Uplink an den HQ Core Router weitergeleitet.'
+          }
+        }
+      ]
+    },
+    {
+      id: 'hardened',
+      label: 'Gehärtet (Port-Security Shutdown)',
+      description: 'Port-Security überwacht Fa0/1 und schaltet den Port bei unautorisierter MAC-Adresse sofort in den err-disable Status.',
+      badgeText: 'PROTECTED',
+      deviceOverrides: [
+        {
+          deviceId: 'sw1',
+          configs: [
+            {
+              title: 'show port-security interface FastEthernet0/1',
+              content: 'Port Security              : Enabled\nPort Status                : Secure-up\nViolation Mode             : Shutdown\nAging Time                 : 0 mins\nSecureStatic Address Aging : Disabled\nMaximum MAC Addresses      : 1\nTotal MAC Addresses        : 1\nConfigured MAC Addresses   : 0\nSticky MAC Addresses       : 1\nLast Source Address:Vlan   : 0050.7966.6801:10\nSecurity Violation Count   : 0'
+            },
+            {
+              title: 'show interfaces status',
+              content: 'Port      Name               Status       Vlan       Duplex  Speed Type\nGi0/1     Uplink-to-R1       connected    trunk      full    1000  1000BASE-SX\nFa0/1     Workstation-Alice  connected    10         full     100  100BASE-TX\nFa0/2     Guest-Drop         connected    10         full     100  100BASE-TX'
+            }
+          ],
+          initialState: [
+            {
+              command: 'show port-security interface Fa0/1',
+              output: 'Port Security              : Enabled\nPort Status                : Secure-up\nViolation Mode             : Shutdown\nAging Time                 : 0 mins\nAging Type                 : Absolute\nSecureStatic Address Aging : Disabled\nMaximum MAC Addresses      : 1\nTotal MAC Addresses        : 0\nConfigured MAC Addresses   : 0\nSticky MAC Addresses       : 0\nLast Source Address:Vlan   : 0000.0000.0000:0\nSecurity Violation Count   : 0'
+            },
+            {
+              command: 'show mac address-table',
+              output: '          Mac Address Table\n-------------------------------------------\n\nVlan    Mac Address       Type        Ports\n----    -----------       --------    -----\nTotal Mac Addresses for this criterion: 0'
+            },
+            {
+              command: 'show interfaces status',
+              output: 'Port      Name               Status       Vlan       Duplex  Speed Type\nGi0/1     Uplink-to-R1       connected    trunk      full    1000  1000BASE-SX\nFa0/1     Workstation-Alice  connected    10         full     100  100BASE-TX\nFa0/2     Guest-Drop         connected    10         full     100  100BASE-TX'
+            }
+          ]
+        }
+      ],
+      steps: [
+        {
+          step: 1,
+          title: 'Legitimate Station ARP Probe',
+          source: 'pc1',
+          target: 'sw1',
+          packetLabel: 'ARP Request',
+          result: 'delivered',
+          explanation: 'Alice sends ARP announcement. Switch records authenticated MAC (0050.7966.6801) on Fa0/1.',
+          pdu: {
+            layer2: {
+              srcMac: '00:50:79:66:68:01',
+              dstMac: 'FF:FF:FF:FF:FF:FF',
+              etherType: 'ARP'
+            },
+            layer3: {
+              srcIp: '192.168.10.15',
+              dstIp: '192.168.10.1',
+              protocol: 'ARP'
+            }
+          },
+          deviceStates: [
+            {
+              deviceId: 'sw1',
+              commands: [
+                {
+                  command: 'show mac address-table',
+                  output: '          Mac Address Table\n-------------------------------------------\n\nVlan    Mac Address       Type        Ports\n----    -----------       --------    -----\n  10    0050.7966.6801    STICKY      Fa0/1\nTotal Mac Addresses for this criterion: 1'
+                },
+                {
+                  command: 'show port-security interface Fa0/1',
+                  output: 'Port Security              : Enabled\nPort Status                : Secure-up\nViolation Mode             : Shutdown\nAging Time                 : 0 mins\nAging Type                 : Absolute\nSecureStatic Address Aging : Disabled\nMaximum MAC Addresses      : 1\nTotal MAC Addresses        : 1\nConfigured MAC Addresses   : 0\nSticky MAC Addresses       : 1\nLast Source Address:Vlan   : 0050.7966.6801:10\nSecurity Violation Count   : 0'
+                }
+              ]
+            }
+          ]
+        },
+        {
+          step: 2,
+          title: 'Port-Security Spoofed Frame',
+          source: 'pc2',
+          target: 'sw1',
+          packetLabel: 'HTTP SYN (Spoofed)',
+          result: 'dropped',
+          explanation: 'Port-Security greift: Switch droppt den Frame und schaltet Fa0/1 sofort ab.',
+          affectedLinkId: 'link-sw1-pc1',
+          newLinkStatus: 'err-disabled',
+          consoleLog: {
+            deviceId: 'sw1',
+            message: '%PM-4-ERR_DISABLE: psecure-violation error detected on Fa0/1, putting Fa0/1 in err-disable state'
+          },
+          pdu: {
+            layer2: {
+              srcMac: '00:50:79:AA:BB:CC (Rogue MAC!)',
+              dstMac: '00:0C:CF:88:11:01',
+              etherType: 'IPv4'
+            },
+            layer3: {
+              srcIp: '192.168.10.99',
+              dstIp: '10.0.0.1',
+              protocol: 'TCP',
+              ttl: 64
+            },
+            layer4: {
+              srcPort: 49152,
+              dstPort: 80,
+              flags: ['SYN'],
+              payloadSummary: 'HTTP Connection Request (SYN segment)'
+            },
+            notes: 'Port-Security greift: Switch droppt den Frame und schaltet Fa0/1 sofort ab.'
+          },
+          deviceStates: [
+            {
+              deviceId: 'sw1',
+              commands: [
+                {
+                  command: 'show port-security interface Fa0/1',
+                  output: 'Port Security              : Enabled\nPort Status                : Secure-shutdown\nViolation Mode             : Shutdown\nAging Time                 : 0 mins\nAging Type                 : Absolute\nSecureStatic Address Aging : Disabled\nMaximum MAC Addresses      : 1\nTotal MAC Addresses        : 1\nConfigured MAC Addresses   : 0\nSticky MAC Addresses       : 1\nLast Source Address:Vlan   : 0050.79aa.bbcc:10\nSecurity Violation Count   : 1'
+                },
+                {
+                  command: 'show interfaces status',
+                  output: 'Port      Name               Status       Vlan       Duplex  Speed Type\nGi0/1     Uplink-to-R1       connected    trunk      full    1000  1000BASE-SX\nFa0/1     Workstation-Alice  err-disabled 10         auto    auto  100BASE-TX\nFa0/2     Guest-Drop         connected    10         full     100  100BASE-TX'
+                }
+              ]
+            }
+          ]
+        },
+        {
+          step: 3,
+          title: 'Uplink Forwarding to Core Gateway',
+          source: 'sw1',
+          target: 'r1',
+          packetLabel: '802.1Q Trunk Frame',
+          result: 'delivered',
+          explanation: 'Traffic forwarded over 1000BASE-SX multi-mode optical fiber uplink to Core Router gateway.',
+          pdu: {
+            layer2: {
+              srcMac: '00:0C:CF:88:11:01',
+              dstMac: '00:0C:CF:10:00:01',
+              etherType: '802.1Q',
+              vlanId: 10
+            },
+            layer3: {
+              srcIp: '192.168.10.15',
+              dstIp: '10.0.0.1',
+              protocol: 'IPv4',
+              ttl: 64
+            },
+            notes: 'IEEE 802.1Q Encapsulation: VLAN 10 (Corporate Access VLAN)'
+          }
+        },
+        {
+          step: 4,
+          title: 'RADIUS Server Policy Verification',
+          source: 'r1',
+          target: 'srv1',
+          packetLabel: 'RADIUS Access-Request',
+          result: 'delivered',
+          explanation: 'Core Gateway queries FreeRADIUS server for 802.1X authorization policy.',
+          pdu: {
+            layer2: {
+              srcMac: '00:0C:CF:10:00:01',
+              dstMac: '00:50:79:FE:DC:BA',
+              etherType: 'IPv4'
+            },
+            layer3: {
+              srcIp: '192.168.10.1',
+              dstIp: '192.168.10.2',
+              protocol: 'UDP',
+              ttl: 64
+            },
+            layer4: {
+              srcPort: 54112,
+              dstPort: 1812,
+              payloadSummary: 'RADIUS Access-Request (Attribute 1 = "Alice-Workstation")'
+            },
+            notes: 'RFC 2865 Remote Authentication Dial In User Service (RADIUS)'
+          }
+        }
+      ]
+    }
+  ],
   steps: [
     {
       step: 1,
@@ -208,12 +523,12 @@ export const campusScenario: LabScenarioData = {
       target: 'sw1',
       packetLabel: 'HTTP SYN (Spoofed)',
       result: 'dropped',
-      explanation: 'Unauthorized device with spoofed MAC transmits frame. Source MAC does not match secure sticky table on Fa0/1 -> err-disable triggered.',
-      affectedLinkId: 'link-sw1-pc2',
+      explanation: 'Port-Security greift: Switch droppt den Frame und schaltet Fa0/1 sofort ab.',
+      affectedLinkId: 'link-sw1-pc1',
       newLinkStatus: 'err-disabled',
       consoleLog: {
         deviceId: 'sw1',
-        message: '%PM-4-ERR_DISABLE: psecure-violation error detected on Fa0/2, putting Fa0/2 in err-disable state'
+        message: '%PM-4-ERR_DISABLE: psecure-violation error detected on Fa0/1, putting Fa0/1 in err-disable state'
       },
       pdu: {
         layer2: {
@@ -233,7 +548,7 @@ export const campusScenario: LabScenarioData = {
           flags: ['SYN'],
           payloadSummary: 'HTTP Connection Request (SYN segment)'
         },
-        notes: 'Source MAC does not match secure sticky table on Fa0/1 -> err-disable triggered.'
+        notes: 'Port-Security greift: Switch droppt den Frame und schaltet Fa0/1 sofort ab.'
       },
       deviceStates: [
         {

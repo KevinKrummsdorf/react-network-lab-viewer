@@ -1,5 +1,12 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
-import { NetworkLabPlayerProps, NetworkDevice, LinkStatus, DeviceCommandOutput, SimulationStep } from '../types';
+import {
+  NetworkLabPlayerProps,
+  NetworkDevice,
+  LinkStatus,
+  DeviceCommandOutput,
+  SimulationStep,
+  SimulationVariantMode
+} from '../types';
 import { parseLabScenario } from '../parser/labParser';
 import { TopologyCanvas } from './TopologyCanvas';
 import { DeviceInspector, DeviceInspectorTab } from './DeviceInspector';
@@ -17,11 +24,20 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
   playbackSpeed: externalPlaybackSpeed,
   onStepChange,
   onDeviceSelect,
-  onDeviceMove
+  onDeviceMove,
+  initialVariant,
+  onVariantChange
 }) => {
   // Parse input scenario
   const parseResult = useMemo(() => parseLabScenario(scenario), [scenario]);
 
+  const [activeVariant, setActiveVariant] = useState<SimulationVariantMode>(() => {
+    if (initialVariant) return initialVariant;
+    if (parseResult.success && parseResult.data.defaultVariant) {
+      return parseResult.data.defaultVariant;
+    }
+    return 'vulnerable';
+  });
   const [currentStepIndex, setCurrentStepIndex] = useState<number>(-1);
   const [selectedDevice, setSelectedDevice] = useState<NetworkDevice | null>(null);
   const [linkStatusOverrides, setLinkStatusOverrides] = useState<Record<string, LinkStatus>>({});
@@ -165,6 +181,13 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
   // Reset internal state if scenario input changes
   useEffect(() => {
     cancelOngoingAnimation();
+    if (initialVariant) {
+      setActiveVariant(initialVariant);
+    } else if (parseResult.success && parseResult.data.defaultVariant) {
+      setActiveVariant(parseResult.data.defaultVariant);
+    } else {
+      setActiveVariant('vulnerable');
+    }
     setCurrentStepIndex(-1);
     setSelectedDevice(null);
     setLinkStatusOverrides({});
@@ -172,7 +195,25 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
     setDevicePositions({});
     setIsAnimating(false);
     setAnimationProgress(0);
-  }, [scenario, cancelOngoingAnimation]);
+  }, [scenario, cancelOngoingAnimation, parseResult, initialVariant]);
+
+  const handleVariantChange = useCallback((newVariant: SimulationVariantMode) => {
+    if (newVariant === activeVariant) return;
+    cancelOngoingAnimation();
+    setActiveVariant(newVariant);
+    setCurrentStepIndex(-1);
+    setLinkStatusOverrides({});
+    setSyslogs([]);
+    setIsAnimating(false);
+    setAnimationProgress(0);
+    setInspectorTab('config');
+    if (onStepChange) {
+      onStepChange(-1);
+    }
+    if (onVariantChange) {
+      onVariantChange(newVariant);
+    }
+  }, [activeVariant, cancelOngoingAnimation, onStepChange, onVariantChange]);
 
   const handleDeviceSelect = (device: NetworkDevice) => {
     setSelectedDevice(device);
@@ -206,18 +247,49 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
   }
 
   const labData = parseResult.data;
-  const steps = labData.steps || [];
+
+  // Active Variant and Timeline Resolver
+  const activeVariantObj = useMemo(() => {
+    if (!labData?.variants || labData.variants.length === 0) return undefined;
+    return labData.variants.find((v) => v.id === activeVariant) || labData.variants[0];
+  }, [labData?.variants, activeVariant]);
+
+  const steps = useMemo(() => {
+    if (!labData) return [];
+    if (labData.variants && labData.variants.length > 0) {
+      return activeVariantObj?.steps || [];
+    }
+    return labData.steps || [];
+  }, [labData, activeVariantObj]);
+
+  // Apply variant-specific deviceOverrides to baseline devices
+  const baseDevicesWithOverrides = useMemo(() => {
+    if (!labData) return [];
+    if (!activeVariantObj?.deviceOverrides || activeVariantObj.deviceOverrides.length === 0) {
+      return labData.devices;
+    }
+    const overrideMap = new Map(activeVariantObj.deviceOverrides.map((o) => [o.deviceId, o]));
+    return labData.devices.map((device) => {
+      const override = overrideMap.get(device.id);
+      if (!override) return device;
+      return {
+        ...device,
+        configs: override.configs !== undefined ? override.configs : device.configs,
+        initialState: override.initialState !== undefined ? override.initialState : device.initialState
+      };
+    });
+  }, [labData, activeVariantObj]);
 
   // Merge live dragged positions into devices
   const currentDevices = useMemo(() => {
-    return labData.devices.map((device) => {
+    return baseDevicesWithOverrides.map((device) => {
       const pos = devicePositions[device.id];
       if (pos) {
         return { ...device, x: pos.x, y: pos.y };
       }
       return device;
     });
-  }, [labData.devices, devicePositions]);
+  }, [baseDevicesWithOverrides, devicePositions]);
 
   // Keep selectedDevice in sync with updated coordinates
   const currentSelectedDevice = useMemo(() => {
@@ -230,15 +302,15 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
   const deviceOperationalStates = useMemo(() => {
     const stateMap: Record<string, DeviceCommandOutput[]> = {};
 
-    // 1. Initial operational state from device definitions
-    for (const dev of labData.devices) {
+    // 1. Initial operational state from device definitions (with variant overrides)
+    for (const dev of baseDevicesWithOverrides) {
       stateMap[dev.id] = dev.initialState ? [...dev.initialState] : [];
     }
 
     // 2. Accumulate/merge state updates deterministically from step 0 up to currentStepIndex
-    if (currentStepIndex >= 0 && labData.steps) {
-      for (let i = 0; i <= currentStepIndex && i < labData.steps.length; i++) {
-        const stepItem: SimulationStep = labData.steps[i];
+    if (currentStepIndex >= 0 && steps) {
+      for (let i = 0; i <= currentStepIndex && i < steps.length; i++) {
+        const stepItem: SimulationStep = steps[i];
         if (stepItem.deviceStates && Array.isArray(stepItem.deviceStates)) {
           for (const ds of stepItem.deviceStates) {
             if (!stateMap[ds.deviceId]) {
@@ -260,7 +332,7 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
     }
 
     return stateMap;
-  }, [labData.devices, labData.steps, currentStepIndex]);
+  }, [baseDevicesWithOverrides, steps, currentStepIndex]);
 
   const handleStepNext = () => {
     if (isAnimating) return;
@@ -384,6 +456,9 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
         onZoomIn={handleZoomIn}
         onZoomOut={handleZoomOut}
         onZoomReset={handleZoomReset}
+        variants={labData.variants}
+        activeVariant={activeVariant}
+        onVariantChange={handleVariantChange}
       />
 
       <div className="rnlv-main-container">

@@ -390,6 +390,135 @@
   background-color: var(--rnlv-cisco-blue-hover);
 }
 
+/* Attack-Mode vs. Defense-Mode Segmented Switcher */
+.rnlv-variant-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 4px;
+}
+
+.rnlv-variant-toggle {
+  display: inline-flex;
+  align-items: center;
+  background-color: var(--rnlv-bg-canvas);
+  border: 1px solid var(--rnlv-border-default);
+  border-radius: 9999px;
+  padding: 3px;
+  gap: 3px;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+.rnlv-variant-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  color: var(--rnlv-text-muted);
+  user-select: none;
+  line-height: 1.2;
+}
+
+.rnlv-variant-btn-icon {
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+.rnlv-variant-btn-label {
+  letter-spacing: 0.01em;
+}
+
+/* Attack / Vulnerable Mode Styling */
+.rnlv-variant-btn-vulnerable:hover:not(.active) {
+  color: #fda4af;
+  background-color: rgba(136, 19, 55, 0.2);
+}
+
+.rnlv-variant-btn-vulnerable.active {
+  border-color: rgba(244, 63, 94, 0.5); /* border-rose-500/50 */
+  background-color: rgba(76, 5, 25, 0.4); /* bg-rose-950/30 */
+  color: #fda4af; /* text-rose-300 */
+  box-shadow: 0 0 12px rgba(244, 63, 94, 0.25);
+}
+
+/* Defense / Hardened Mode Styling */
+.rnlv-variant-btn-hardened:hover:not(.active) {
+  color: #5eead4;
+  background-color: rgba(19, 78, 74, 0.2);
+}
+
+.rnlv-variant-btn-hardened.active {
+  border-color: rgba(20, 184, 166, 0.5); /* border-teal-500/50 */
+  background-color: rgba(4, 47, 46, 0.4); /* bg-teal-950/30 */
+  color: #5eead4; /* text-teal-300 */
+  box-shadow: 0 0 12px rgba(20, 184, 166, 0.25);
+}
+
+/* Micro Policy State Badge */
+.rnlv-variant-badge {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 4px;
+  transition: all 0.25s ease-in-out;
+  white-space: nowrap;
+}
+
+.rnlv-variant-badge-vulnerable {
+  background-color: rgba(225, 29, 72, 0.15);
+  border: 1px solid rgba(244, 63, 94, 0.4);
+  color: #fb7185;
+}
+
+.rnlv-variant-badge-hardened {
+  background-color: rgba(13, 148, 136, 0.15);
+  border: 1px solid rgba(20, 184, 166, 0.4);
+  color: #2dd4bf;
+}
+
+/* Light Theme Overrides */
+.rnlv-root[data-theme='light'] .rnlv-variant-toggle {
+  background-color: #f1f5f9;
+  border-color: #cbd5e1;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.rnlv-root[data-theme='light'] .rnlv-variant-btn-vulnerable.active {
+  border-color: rgba(225, 29, 72, 0.6);
+  background-color: #ffe4e6;
+  color: #be123c;
+  box-shadow: 0 0 8px rgba(225, 29, 72, 0.2);
+}
+
+.rnlv-root[data-theme='light'] .rnlv-variant-btn-hardened.active {
+  border-color: rgba(13, 148, 136, 0.6);
+  background-color: #ccfbf1;
+  color: #0f766e;
+  box-shadow: 0 0 8px rgba(13, 148, 136, 0.2);
+}
+
+.rnlv-root[data-theme='light'] .rnlv-variant-badge-vulnerable {
+  background-color: #ffe4e6;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
+.rnlv-root[data-theme='light'] .rnlv-variant-badge-hardened {
+  background-color: #ccfbf1;
+  border-color: #99f6e4;
+  color: #0f766e;
+}
+
 .rnlv-sim-banner {
   display: flex;
   align-items: center;

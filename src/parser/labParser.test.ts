@@ -298,4 +298,81 @@ describe('parseLabScenario', () => {
       expect(res.error).toContain('invalid deviceId "non-existent-device"');
     }
   });
+
+  it('validates scenario variants and defaultVariant successfully', () => {
+    const scenarioWithVariants = {
+      ...validData,
+      defaultVariant: 'vulnerable',
+      variants: [
+        {
+          id: 'vulnerable',
+          label: 'Ungehärtet',
+          steps: [
+            {
+              step: 1,
+              title: 'Vuln step',
+              source: 'r1',
+              target: 'sw1',
+              packetLabel: 'Pkt',
+              result: 'delivered',
+              explanation: 'Exploit succeeds'
+            }
+          ]
+        },
+        {
+          id: 'hardened',
+          label: 'Gehärtet',
+          deviceOverrides: [
+            {
+              deviceId: 'sw1',
+              configs: [{ title: 'sec', content: 'port-security' }]
+            }
+          ],
+          steps: [
+            {
+              step: 1,
+              title: 'Hardened step',
+              source: 'r1',
+              target: 'sw1',
+              packetLabel: 'Pkt',
+              result: 'dropped',
+              explanation: 'Mitigation blocks attack'
+            }
+          ]
+        }
+      ]
+    };
+
+    const res = parseLabScenario(scenarioWithVariants as unknown as LabScenarioData);
+    expect(res.success).toBe(true);
+    if (res.success) {
+      expect(res.data.variants?.length).toBe(2);
+      expect(res.data.defaultVariant).toBe('vulnerable');
+    }
+  });
+
+  it('rejects invalid defaultVariant and duplicate variant ids', () => {
+    const invalidDefault = {
+      ...validData,
+      defaultVariant: 'unknown-mode'
+    };
+    const res1 = parseLabScenario(invalidDefault as unknown as LabScenarioData);
+    expect(res1.success).toBe(false);
+    if (!res1.success) {
+      expect(res1.error).toContain('Invalid "defaultVariant"');
+    }
+
+    const duplicateVariants = {
+      ...validData,
+      variants: [
+        { id: 'vulnerable', label: 'Mode 1', steps: [] },
+        { id: 'vulnerable', label: 'Mode 2', steps: [] }
+      ]
+    };
+    const res2 = parseLabScenario(duplicateVariants as unknown as LabScenarioData);
+    expect(res2.success).toBe(false);
+    if (!res2.success) {
+      expect(res2.error).toContain('Duplicate variant id');
+    }
+  });
 });

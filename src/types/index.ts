@@ -110,6 +110,22 @@ export interface SimulationStep {
   deviceStates?: DeviceStepState[];
 }
 
+export type SimulationVariantMode = 'vulnerable' | 'hardened';
+
+export interface ScenarioVariant {
+  id: SimulationVariantMode;
+  label: string; // e.g. "Ungehärtet (Attack Flow)" vs. "Gehärtet (Mitigation)"
+  description?: string;
+  badgeText?: string;
+  steps: SimulationStep[];
+  // Optional device config / state overrides for this variant:
+  deviceOverrides?: Array<{
+    deviceId: string;
+    configs?: DeviceConfig[];
+    initialState?: DeviceCommandOutput[];
+  }>;
+}
+
 export interface LabScenarioData {
   id: string;
   title: string;
@@ -117,7 +133,9 @@ export interface LabScenarioData {
   downloadUrl?: string;
   devices: NetworkDevice[];
   links: NetworkLink[];
-  steps?: SimulationStep[];
+  steps?: SimulationStep[]; // Fallback for simple single-track scenarios
+  variants?: ScenarioVariant[]; // Multi-mode variants (Attack vs. Defense)
+  defaultVariant?: SimulationVariantMode;
 }
 
 export type ParseResult<T> =
@@ -134,4 +152,6 @@ export interface NetworkLabPlayerProps {
   onDeviceSelect?: (device: NetworkDevice | null) => void;
   onDeviceMove?: (deviceId: string, x: number, y: number) => void;
   playbackSpeed?: number;
+  initialVariant?: SimulationVariantMode;
+  onVariantChange?: (variant: SimulationVariantMode) => void;
 }

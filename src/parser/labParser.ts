@@ -179,6 +179,155 @@ export function parseLabScenario(input: string | LabScenarioData): ParseResult<L
     }
   }
 
+function validateStep(
+  step: unknown,
+  deviceIdSet: Set<string>,
+  i: number,
+  contextLabel: string = 'Step'
+): { success: true } | { success: false; error: string } {
+  if (typeof step !== 'object' || step === null) {
+    return { success: false, error: `${contextLabel} at index ${i} is not a valid object` };
+  }
+
+  const stepObj = step as Record<string, unknown>;
+
+  if (typeof stepObj.step !== 'number') {
+    return { success: false, error: `${contextLabel} at index ${i} must have numeric "step" property` };
+  }
+
+  if (typeof stepObj.title !== 'string') {
+    return { success: false, error: `${contextLabel} at index ${i} must have "title" string` };
+  }
+
+  if (typeof stepObj.source !== 'string' || !deviceIdSet.has(stepObj.source)) {
+    return { success: false, error: `${contextLabel} at index ${i} references invalid source device: "${stepObj.source}"` };
+  }
+
+  if (typeof stepObj.target !== 'string' || !deviceIdSet.has(stepObj.target)) {
+    return { success: false, error: `${contextLabel} at index ${i} references invalid target device: "${stepObj.target}"` };
+  }
+
+  // Validate optional PDU details block
+  if (stepObj.pdu !== undefined) {
+    if (typeof stepObj.pdu !== 'object' || stepObj.pdu === null || Array.isArray(stepObj.pdu)) {
+      return { success: false, error: `${contextLabel} at index ${i} has invalid "pdu" block: must be an object` };
+    }
+
+    const pdu = stepObj.pdu as Record<string, unknown>;
+
+    // Validate Layer 2 if provided
+    if (pdu.layer2 !== undefined) {
+      if (typeof pdu.layer2 !== 'object' || pdu.layer2 === null || Array.isArray(pdu.layer2)) {
+        return { success: false, error: `${contextLabel} at index ${i} "pdu.layer2" must be an object` };
+      }
+      const l2 = pdu.layer2 as Record<string, unknown>;
+      if (typeof l2.srcMac !== 'string' || !l2.srcMac.trim()) {
+        return { success: false, error: `${contextLabel} at index ${i} "pdu.layer2.srcMac" must be a non-empty string` };
+      }
+      if (typeof l2.dstMac !== 'string' || !l2.dstMac.trim()) {
+        return { success: false, error: `${contextLabel} at index ${i} "pdu.layer2.dstMac" must be a non-empty string` };
+      }
+      if (typeof l2.etherType !== 'string' || !l2.etherType.trim()) {
+        return { success: false, error: `${contextLabel} at index ${i} "pdu.layer2.etherType" must be a non-empty string` };
+      }
+      if (l2.vlanId !== undefined && (typeof l2.vlanId !== 'number' || isNaN(l2.vlanId) || l2.vlanId < 0 || l2.vlanId > 4095)) {
+        return { success: false, error: `${contextLabel} at index ${i} "pdu.layer2.vlanId" must be an integer between 0 and 4095` };
+      }
+    }
+
+    // Validate Layer 3 if provided
+    if (pdu.layer3 !== undefined) {
+      if (typeof pdu.layer3 !== 'object' || pdu.layer3 === null || Array.isArray(pdu.layer3)) {
+        return { success: false, error: `${contextLabel} at index ${i} "pdu.layer3" must be an object` };
+      }
+      const l3 = pdu.layer3 as Record<string, unknown>;
+      if (typeof l3.srcIp !== 'string' || !l3.srcIp.trim()) {
+        return { success: false, error: `${contextLabel} at index ${i} "pdu.layer3.srcIp" must be a non-empty string` };
+      }
+      if (typeof l3.dstIp !== 'string' || !l3.dstIp.trim()) {
+        return { success: false, error: `${contextLabel} at index ${i} "pdu.layer3.dstIp" must be a non-empty string` };
+      }
+      if (typeof l3.protocol !== 'string' || !l3.protocol.trim()) {
+        return { success: false, error: `${contextLabel} at index ${i} "pdu.layer3.protocol" must be a non-empty string` };
+      }
+      if (l3.ttl !== undefined && (typeof l3.ttl !== 'number' || isNaN(l3.ttl) || l3.ttl < 0 || l3.ttl > 255)) {
+        return { success: false, error: `${contextLabel} at index ${i} "pdu.layer3.ttl" must be an integer between 0 and 255` };
+      }
+    }
+
+    // Validate Layer 4 if provided
+    if (pdu.layer4 !== undefined) {
+      if (typeof pdu.layer4 !== 'object' || pdu.layer4 === null || Array.isArray(pdu.layer4)) {
+        return { success: false, error: `${contextLabel} at index ${i} "pdu.layer4" must be an object` };
+      }
+      const l4 = pdu.layer4 as Record<string, unknown>;
+      if (l4.srcPort !== undefined && (typeof l4.srcPort !== 'number' || isNaN(l4.srcPort) || l4.srcPort < 0 || l4.srcPort > 65535)) {
+        return { success: false, error: `${contextLabel} at index ${i} "pdu.layer4.srcPort" must be an integer between 0 and 65535` };
+      }
+      if (l4.dstPort !== undefined && (typeof l4.dstPort !== 'number' || isNaN(l4.dstPort) || l4.dstPort < 0 || l4.dstPort > 65535)) {
+        return { success: false, error: `${contextLabel} at index ${i} "pdu.layer4.dstPort" must be an integer between 0 and 65535` };
+      }
+      if (l4.flags !== undefined && (!Array.isArray(l4.flags) || !l4.flags.every((f) => typeof f === 'string'))) {
+        return { success: false, error: `${contextLabel} at index ${i} "pdu.layer4.flags" must be an array of strings` };
+      }
+      if (l4.typeOrCode !== undefined && typeof l4.typeOrCode !== 'string') {
+        return { success: false, error: `${contextLabel} at index ${i} "pdu.layer4.typeOrCode" must be a string` };
+      }
+      if (l4.payloadSummary !== undefined && typeof l4.payloadSummary !== 'string') {
+        return { success: false, error: `${contextLabel} at index ${i} "pdu.layer4.payloadSummary" must be a string` };
+      }
+    }
+
+    // Validate notes if provided
+    if (pdu.notes !== undefined && typeof pdu.notes !== 'string') {
+      return { success: false, error: `${contextLabel} at index ${i} "pdu.notes" must be a string` };
+    }
+  }
+
+  // Validate deviceStates if provided
+  if (stepObj.deviceStates !== undefined) {
+    if (!Array.isArray(stepObj.deviceStates)) {
+      return { success: false, error: `${contextLabel} at index ${i} "deviceStates" must be an array if provided` };
+    }
+    for (let j = 0; j < stepObj.deviceStates.length; j++) {
+      const ds = stepObj.deviceStates[j] as Record<string, unknown>;
+      if (typeof ds !== 'object' || ds === null) {
+        return { success: false, error: `${contextLabel} at index ${i} deviceStates at index ${j} must be an object` };
+      }
+      if (typeof ds.deviceId !== 'string' || !deviceIdSet.has(ds.deviceId)) {
+        return { success: false, error: `${contextLabel} at index ${i} deviceStates at index ${j} references invalid deviceId "${ds.deviceId}"` };
+      }
+      if (!Array.isArray(ds.commands)) {
+        return { success: false, error: `${contextLabel} at index ${i} deviceStates for "${ds.deviceId}" must have a "commands" array` };
+      }
+      for (let k = 0; k < ds.commands.length; k++) {
+        const cmd = ds.commands[k] as Record<string, unknown>;
+        if (typeof cmd !== 'object' || cmd === null) {
+          return { success: false, error: `${contextLabel} at index ${i} deviceStates for "${ds.deviceId}" command at index ${k} must be an object` };
+        }
+        if (typeof cmd.command !== 'string' || !cmd.command.trim()) {
+          return { success: false, error: `${contextLabel} at index ${i} deviceStates for "${ds.deviceId}" command at index ${k} must have non-empty "command"` };
+        }
+        if (typeof cmd.output !== 'string') {
+          return { success: false, error: `${contextLabel} at index ${i} deviceStates for "${ds.deviceId}" command at index ${k} must have "output" string` };
+        }
+      }
+    }
+  }
+
+  return { success: true };
+}
+
+  // Validate defaultVariant if provided
+  if (obj.defaultVariant !== undefined) {
+    if (obj.defaultVariant !== 'vulnerable' && obj.defaultVariant !== 'hardened') {
+      return {
+        success: false,
+        error: `Invalid "defaultVariant": "${obj.defaultVariant}". Must be "vulnerable" or "hardened"`
+      };
+    }
+  }
+
   // Validate steps if provided
   if (obj.steps !== undefined) {
     if (!Array.isArray(obj.steps)) {
@@ -186,132 +335,83 @@ export function parseLabScenario(input: string | LabScenarioData): ParseResult<L
     }
 
     for (let i = 0; i < obj.steps.length; i++) {
-      const step = obj.steps[i];
-      if (typeof step !== 'object' || step === null) {
-        return { success: false, error: `Step at index ${i} is not a valid object` };
+      const stepRes = validateStep(obj.steps[i], deviceIdSet, i, 'Step');
+      if (!stepRes.success) {
+        return stepRes;
+      }
+    }
+  }
+
+  // Validate variants if provided
+  if (obj.variants !== undefined) {
+    if (!Array.isArray(obj.variants)) {
+      return { success: false, error: 'Scenario "variants" must be an array if provided' };
+    }
+
+    const variantIdSet = new Set<string>();
+
+    for (let i = 0; i < obj.variants.length; i++) {
+      const v = obj.variants[i];
+      if (typeof v !== 'object' || v === null) {
+        return { success: false, error: `Variant at index ${i} is not a valid object` };
       }
 
-      if (typeof step.step !== 'number') {
-        return { success: false, error: `Step at index ${i} must have numeric "step" property` };
+      if (v.id !== 'vulnerable' && v.id !== 'hardened') {
+        return {
+          success: false,
+          error: `Variant at index ${i} has invalid "id": "${v.id}". Must be "vulnerable" or "hardened"`
+        };
       }
 
-      if (typeof step.title !== 'string') {
-        return { success: false, error: `Step at index ${i} must have "title" string` };
+      if (variantIdSet.has(v.id)) {
+        return { success: false, error: `Duplicate variant id detected: "${v.id}"` };
+      }
+      variantIdSet.add(v.id);
+
+      if (typeof v.label !== 'string' || !v.label.trim()) {
+        return { success: false, error: `Variant at index ${i} must have non-empty "label"` };
       }
 
-      if (typeof step.source !== 'string' || !deviceIdSet.has(step.source)) {
-        return { success: false, error: `Step at index ${i} references invalid source device: "${step.source}"` };
+      if (v.description !== undefined && typeof v.description !== 'string') {
+        return { success: false, error: `Variant at index ${i} "description" must be a string` };
       }
 
-      if (typeof step.target !== 'string' || !deviceIdSet.has(step.target)) {
-        return { success: false, error: `Step at index ${i} references invalid target device: "${step.target}"` };
+      if (v.badgeText !== undefined && typeof v.badgeText !== 'string') {
+        return { success: false, error: `Variant at index ${i} "badgeText" must be a string` };
       }
 
-      // Validate optional PDU details block
-      const stepObj = step as Record<string, unknown>;
-      if (stepObj.pdu !== undefined) {
-        if (typeof stepObj.pdu !== 'object' || stepObj.pdu === null || Array.isArray(stepObj.pdu)) {
-          return { success: false, error: `Step at index ${i} has invalid "pdu" block: must be an object` };
-        }
+      if (!Array.isArray(v.steps)) {
+        return { success: false, error: `Variant at index ${i} "steps" must be an array` };
+      }
 
-        const pdu = stepObj.pdu as Record<string, unknown>;
-
-        // Validate Layer 2 if provided
-        if (pdu.layer2 !== undefined) {
-          if (typeof pdu.layer2 !== 'object' || pdu.layer2 === null || Array.isArray(pdu.layer2)) {
-            return { success: false, error: `Step at index ${i} "pdu.layer2" must be an object` };
-          }
-          const l2 = pdu.layer2 as Record<string, unknown>;
-          if (typeof l2.srcMac !== 'string' || !l2.srcMac.trim()) {
-            return { success: false, error: `Step at index ${i} "pdu.layer2.srcMac" must be a non-empty string` };
-          }
-          if (typeof l2.dstMac !== 'string' || !l2.dstMac.trim()) {
-            return { success: false, error: `Step at index ${i} "pdu.layer2.dstMac" must be a non-empty string` };
-          }
-          if (typeof l2.etherType !== 'string' || !l2.etherType.trim()) {
-            return { success: false, error: `Step at index ${i} "pdu.layer2.etherType" must be a non-empty string` };
-          }
-          if (l2.vlanId !== undefined && (typeof l2.vlanId !== 'number' || isNaN(l2.vlanId) || l2.vlanId < 0 || l2.vlanId > 4095)) {
-            return { success: false, error: `Step at index ${i} "pdu.layer2.vlanId" must be an integer between 0 and 4095` };
-          }
-        }
-
-        // Validate Layer 3 if provided
-        if (pdu.layer3 !== undefined) {
-          if (typeof pdu.layer3 !== 'object' || pdu.layer3 === null || Array.isArray(pdu.layer3)) {
-            return { success: false, error: `Step at index ${i} "pdu.layer3" must be an object` };
-          }
-          const l3 = pdu.layer3 as Record<string, unknown>;
-          if (typeof l3.srcIp !== 'string' || !l3.srcIp.trim()) {
-            return { success: false, error: `Step at index ${i} "pdu.layer3.srcIp" must be a non-empty string` };
-          }
-          if (typeof l3.dstIp !== 'string' || !l3.dstIp.trim()) {
-            return { success: false, error: `Step at index ${i} "pdu.layer3.dstIp" must be a non-empty string` };
-          }
-          if (typeof l3.protocol !== 'string' || !l3.protocol.trim()) {
-            return { success: false, error: `Step at index ${i} "pdu.layer3.protocol" must be a non-empty string` };
-          }
-          if (l3.ttl !== undefined && (typeof l3.ttl !== 'number' || isNaN(l3.ttl) || l3.ttl < 0 || l3.ttl > 255)) {
-            return { success: false, error: `Step at index ${i} "pdu.layer3.ttl" must be an integer between 0 and 255` };
-          }
-        }
-
-        // Validate Layer 4 if provided
-        if (pdu.layer4 !== undefined) {
-          if (typeof pdu.layer4 !== 'object' || pdu.layer4 === null || Array.isArray(pdu.layer4)) {
-            return { success: false, error: `Step at index ${i} "pdu.layer4" must be an object` };
-          }
-          const l4 = pdu.layer4 as Record<string, unknown>;
-          if (l4.srcPort !== undefined && (typeof l4.srcPort !== 'number' || isNaN(l4.srcPort) || l4.srcPort < 0 || l4.srcPort > 65535)) {
-            return { success: false, error: `Step at index ${i} "pdu.layer4.srcPort" must be an integer between 0 and 65535` };
-          }
-          if (l4.dstPort !== undefined && (typeof l4.dstPort !== 'number' || isNaN(l4.dstPort) || l4.dstPort < 0 || l4.dstPort > 65535)) {
-            return { success: false, error: `Step at index ${i} "pdu.layer4.dstPort" must be an integer between 0 and 65535` };
-          }
-          if (l4.flags !== undefined && (!Array.isArray(l4.flags) || !l4.flags.every((f) => typeof f === 'string'))) {
-            return { success: false, error: `Step at index ${i} "pdu.layer4.flags" must be an array of strings` };
-          }
-          if (l4.typeOrCode !== undefined && typeof l4.typeOrCode !== 'string') {
-            return { success: false, error: `Step at index ${i} "pdu.layer4.typeOrCode" must be a string` };
-          }
-          if (l4.payloadSummary !== undefined && typeof l4.payloadSummary !== 'string') {
-            return { success: false, error: `Step at index ${i} "pdu.layer4.payloadSummary" must be a string` };
-          }
-        }
-
-        // Validate notes if provided
-        if (pdu.notes !== undefined && typeof pdu.notes !== 'string') {
-          return { success: false, error: `Step at index ${i} "pdu.notes" must be a string` };
+      for (let s = 0; s < v.steps.length; s++) {
+        const stepRes = validateStep(v.steps[s], deviceIdSet, s, `Variant "${v.id}" step`);
+        if (!stepRes.success) {
+          return stepRes;
         }
       }
 
-      // Validate deviceStates if provided
-      if (stepObj.deviceStates !== undefined) {
-        if (!Array.isArray(stepObj.deviceStates)) {
-          return { success: false, error: `Step at index ${i} "deviceStates" must be an array if provided` };
+      // Validate optional deviceOverrides
+      if (v.deviceOverrides !== undefined) {
+        if (!Array.isArray(v.deviceOverrides)) {
+          return { success: false, error: `Variant at index ${i} "deviceOverrides" must be an array if provided` };
         }
-        for (let j = 0; j < stepObj.deviceStates.length; j++) {
-          const ds = stepObj.deviceStates[j] as Record<string, unknown>;
-          if (typeof ds !== 'object' || ds === null) {
-            return { success: false, error: `Step at index ${i} deviceStates at index ${j} must be an object` };
+        for (let d = 0; d < v.deviceOverrides.length; d++) {
+          const override = v.deviceOverrides[d];
+          if (typeof override !== 'object' || override === null) {
+            return { success: false, error: `Variant at index ${i} deviceOverrides at index ${d} must be an object` };
           }
-          if (typeof ds.deviceId !== 'string' || !deviceIdSet.has(ds.deviceId)) {
-            return { success: false, error: `Step at index ${i} deviceStates at index ${j} references invalid deviceId "${ds.deviceId}"` };
+          if (typeof override.deviceId !== 'string' || !deviceIdSet.has(override.deviceId)) {
+            return {
+              success: false,
+              error: `Variant at index ${i} deviceOverrides at index ${d} references invalid deviceId: "${override.deviceId}"`
+            };
           }
-          if (!Array.isArray(ds.commands)) {
-            return { success: false, error: `Step at index ${i} deviceStates for "${ds.deviceId}" must have a "commands" array` };
+          if (override.configs !== undefined && !Array.isArray(override.configs)) {
+            return { success: false, error: `Variant at index ${i} deviceOverrides for "${override.deviceId}" configs must be an array` };
           }
-          for (let k = 0; k < ds.commands.length; k++) {
-            const cmd = ds.commands[k] as Record<string, unknown>;
-            if (typeof cmd !== 'object' || cmd === null) {
-              return { success: false, error: `Step at index ${i} deviceStates for "${ds.deviceId}" command at index ${k} must be an object` };
-            }
-            if (typeof cmd.command !== 'string' || !cmd.command.trim()) {
-              return { success: false, error: `Step at index ${i} deviceStates for "${ds.deviceId}" command at index ${k} must have non-empty "command"` };
-            }
-            if (typeof cmd.output !== 'string') {
-              return { success: false, error: `Step at index ${i} deviceStates for "${ds.deviceId}" command at index ${k} must have "output" string` };
-            }
+          if (override.initialState !== undefined && !Array.isArray(override.initialState)) {
+            return { success: false, error: `Variant at index ${i} deviceOverrides for "${override.deviceId}" initialState must be an array` };
           }
         }
       }
