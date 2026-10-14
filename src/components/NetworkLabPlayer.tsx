@@ -49,7 +49,6 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
 
   // Animation and view state engine
   const [isAnimating, setIsAnimating] = useState<boolean>(false);
-  const [animationProgress, setAnimationProgress] = useState<number>(0);
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(externalPlaybackSpeed || 1);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [language, setLanguage] = useState<SupportedLanguage>(externalLanguage || 'en');
@@ -115,8 +114,6 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
   }, []);
 
   const rootRef = useRef<HTMLDivElement>(null);
-  const animFrameIdRef = useRef<number | null>(null);
-  const animStartTimeRef = useRef<number | null>(null);
 
   // Sync external playbackSpeed if supplied
   useEffect(() => {
@@ -168,11 +165,7 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
 
   // Clean up animation on unmount or reset
   const cancelOngoingAnimation = useCallback(() => {
-    if (animFrameIdRef.current !== null) {
-      cancelAnimationFrame(animFrameIdRef.current);
-      animFrameIdRef.current = null;
-    }
-    animStartTimeRef.current = null;
+    setIsAnimating(false);
   }, []);
 
   useEffect(() => {
@@ -197,7 +190,6 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
     setSyslogs([]);
     setDevicePositions({});
     setIsAnimating(false);
-    setAnimationProgress(0);
   }, [scenario, cancelOngoingAnimation, parseResult, initialVariant]);
 
   const handleVariantChange = useCallback((newVariant: SimulationVariantMode) => {
@@ -208,7 +200,6 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
     setLinkStatusOverrides({});
     setSyslogs([]);
     setIsAnimating(false);
-    setAnimationProgress(0);
     setInspectorTab('config');
     if (onStepChange) {
       onStepChange(-1);
@@ -337,79 +328,61 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
     return stateMap;
   }, [baseDevicesWithOverrides, steps, currentStepIndex]);
 
-  const handleStepNext = () => {
+  const activeStep = currentStepIndex >= 0 && currentStepIndex < steps.length
+    ? steps[currentStepIndex]
+    : undefined;
+
+  const activeStepRef = useRef(activeStep);
+  activeStepRef.current = activeStep;
+
+  const handleStepTransitComplete = useCallback(() => {
+    setIsAnimating(false);
+
+    const step = activeStepRef.current;
+    if (step) {
+      // Apply link status update once packet arrives
+      if (step.affectedLinkId && step.newLinkStatus) {
+        setLinkStatusOverrides((prev) => ({
+          ...prev,
+          [step.affectedLinkId!]: step.newLinkStatus!
+        }));
+      }
+
+      // Append syslog entry once packet arrives
+      if (step.consoleLog) {
+        setSyslogs((prev) => [...prev, step.consoleLog!]);
+      }
+    }
+  }, []);
+
+  const handleStepNext = useCallback(() => {
     if (isAnimating) return;
 
     const nextIndex = currentStepIndex + 1;
     if (nextIndex < steps.length) {
-      const step = steps[nextIndex];
       cancelOngoingAnimation();
 
       // Set to new step, initialize transit animation
       setCurrentStepIndex(nextIndex);
       setIsAnimating(true);
-      setAnimationProgress(0);
 
       if (onStepChange) {
         onStepChange(nextIndex);
       }
-
-      // Base duration 1400ms divided by playback speed
-      const durationMs = 1400 / (playbackSpeed || 1);
-
-      const startAnimationLoop = (startTime: number) => {
-        const loop = (currentTime: number) => {
-          const elapsed = currentTime - startTime;
-          const rawProgress = elapsed / durationMs;
-
-          if (rawProgress < 1.0) {
-            setAnimationProgress(rawProgress);
-            animFrameIdRef.current = requestAnimationFrame(loop);
-          } else {
-            // Packet has reached destination (100%)
-            setAnimationProgress(1.0);
-            setIsAnimating(false);
-            animFrameIdRef.current = null;
-            animStartTimeRef.current = null;
-
-            // Apply link status update once packet arrives
-            if (step.affectedLinkId && step.newLinkStatus) {
-              setLinkStatusOverrides((prev) => ({
-                ...prev,
-                [step.affectedLinkId!]: step.newLinkStatus!
-              }));
-            }
-
-            // Append syslog entry once packet arrives
-            if (step.consoleLog) {
-              setSyslogs((prev) => [...prev, step.consoleLog!]);
-            }
-          }
-        };
-
-        animFrameIdRef.current = requestAnimationFrame(loop);
-      };
-
-      // In testing environments without standard RAF or timer advancement,
-      // requestAnimationFrame will receive performance.now()
-      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-      animStartTimeRef.current = now;
-      startAnimationLoop(now);
     }
-  };
+  }, [isAnimating, currentStepIndex, steps.length, cancelOngoingAnimation, onStepChange]);
 
-  const handleReset = () => {
+  const handleReset = useCallback(() => {
     cancelOngoingAnimation();
     setCurrentStepIndex(-1);
     setLinkStatusOverrides({});
     setSyslogs([]);
     setIsAnimating(false);
-    setAnimationProgress(0);
     setInspectorTab('config');
     if (onStepChange) {
       onStepChange(-1);
     }
-  };
+  }, [cancelOngoingAnimation, onStepChange]);
 
   // Synchronized Zoom & Pan state across SimulationBar and TopologyCanvas
   const [zoom, setZoom] = useState<number>(1.0);
@@ -427,10 +400,6 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
     setZoom(1.0);
     setPan({ x: 0, y: 0 });
   }, []);
-
-  const activeStep = currentStepIndex >= 0 && currentStepIndex < steps.length
-    ? steps[currentStepIndex]
-    : undefined;
 
   return (
     <div
@@ -473,8 +442,9 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
           onDeviceMove={handleDeviceMove}
           activeStep={activeStep}
           linkStatusOverrides={linkStatusOverrides}
-          animationProgress={activeStep ? animationProgress : 0}
           isPacketAnimating={isAnimating}
+          onStepTransitComplete={handleStepTransitComplete}
+          playbackSpeed={playbackSpeed}
           onPacketClick={handlePacketClick}
           language={language}
           zoom={zoom}

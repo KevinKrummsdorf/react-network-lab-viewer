@@ -12,7 +12,7 @@ export interface VlanLegendOverlayProps {
   className?: string;
 }
 
-export const VlanLegendOverlay: React.FC<VlanLegendOverlayProps> = ({
+export const VlanLegendOverlay: React.FC<VlanLegendOverlayProps> = React.memo(({
   vlans = [],
   activeVlanFilter = null,
   onVlanFilterChange,
@@ -213,4 +213,6 @@ export const VlanLegendOverlay: React.FC<VlanLegendOverlayProps> = ({
       )}
     </div>
   );
-};
+});
+
+export const VlanLegend = VlanLegendOverlay;
