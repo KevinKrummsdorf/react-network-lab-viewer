@@ -107,6 +107,11 @@ export const campusScenario: LabScenarioData = {
       ]
     }
   ],
+  vlans: [
+    { id: 10, name: 'Clients & Workstations', color: '#38bdf8', subnet: '192.168.10.0/24' },
+    { id: 20, name: 'Data Center & RADIUS', color: '#34d399', subnet: '192.168.20.0/24' },
+    { id: 99, name: 'Network Management', color: '#fbbf24', subnet: '192.168.99.0/24' }
+  ],
   links: [
     {
       id: 'link-r1-sw1',
@@ -117,7 +122,12 @@ export const campusScenario: LabScenarioData = {
       cableType: 'fiber',
       standard: '1000BASE-SX',
       speed: '1 Gbps',
-      status: 'up'
+      status: 'up',
+      vlanConfig: {
+        mode: 'trunk',
+        allowedVlans: [10, 20, 99],
+        nativeVlan: 1
+      }
     },
     {
       id: 'link-sw1-pc1',
@@ -128,7 +138,11 @@ export const campusScenario: LabScenarioData = {
       cableType: 'copper-straight',
       standard: '100BASE-TX',
       speed: '100 Mbps',
-      status: 'up'
+      status: 'up',
+      vlanConfig: {
+        mode: 'access',
+        accessVlan: 10
+      }
     },
     {
       id: 'link-sw1-pc2',
@@ -139,7 +153,11 @@ export const campusScenario: LabScenarioData = {
       cableType: 'copper-straight',
       standard: '100BASE-TX',
       speed: '100 Mbps',
-      status: 'up'
+      status: 'up',
+      vlanConfig: {
+        mode: 'access',
+        accessVlan: 10
+      }
     },
     {
       id: 'link-r1-srv1',
@@ -150,7 +168,11 @@ export const campusScenario: LabScenarioData = {
       cableType: 'copper-straight',
       standard: '1000BASE-T',
       speed: '1 Gbps',
-      status: 'up'
+      status: 'up',
+      vlanConfig: {
+        mode: 'access',
+        accessVlan: 20
+      }
     },
     {
       id: 'link-r1-fw1',
@@ -161,7 +183,10 @@ export const campusScenario: LabScenarioData = {
       cableType: 'serial',
       standard: 'Serial-V35',
       speed: '2.048 Mbps',
-      status: 'up'
+      status: 'up',
+      vlanConfig: {
+        mode: 'routed'
+      }
     }
   ],
   defaultVariant: 'hardened',

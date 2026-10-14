@@ -5,7 +5,7 @@ services:
       dockerfile: Dockerfile
     container_name: react-network-lab-viewer-dev
     ports:
-      - "5173:5173"
+      - "35173:5173"
     volumes:
       - .:/app
       - /app/node_modules

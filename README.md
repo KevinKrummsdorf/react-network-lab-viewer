@@ -261,12 +261,35 @@ The topology canvas provides fluid CAD/Packet Tracer-style vector navigation:
 | `steps` | `SimulationStep[]`| No | Step-by-step packet animation & violation sequence (fallback for single-track scenarios) |
 | `steps[].pdu` | `PduDetails` | No | Structured Layer 2, Layer 3, and Layer 4 protocol headers |
 | `steps[].deviceStates` | `DeviceStepState[]` | No | Dynamic operational state updates applied when this step is reached |
+| `vlans` | `VlanDefinition[]` | No | Array of VLAN domain definitions (`id`, `name`, `color`, `subnet`, `description`) |
+| `links[].vlanConfig` | `LinkVlanConfig` | No | VLAN port configuration (`mode: 'access' \| 'trunk' \| 'routed'`, `accessVlan`, `allowedVlans`, `nativeVlan`) |
+| `steps[].vlanId` | `number` | No | Explicit 802.1Q VLAN ID for simulated frame (defaults to link/header configuration) |
 | `variants` | `ScenarioVariant[]` | No | Multi-mode scenario execution branches (`vulnerable` vs `hardened`) |
 | `variants[].id` | `'vulnerable' \| 'hardened'` | **Yes** | Variant identifier mode |
 | `variants[].label` | `string` | **Yes** | Human-readable mode label displayed in segmented pill switch |
 | `variants[].badgeText` | `string` | No | Policy state badge label (e.g. `POLICY: UNRESTRICTED`, `POLICY: HARDENED`) |
 | `variants[].deviceOverrides` | `Array<{ deviceId, configs?, initialState? }>` | No | Variant-specific device config and CLI operational state overrides |
 | `defaultVariant` | `'vulnerable' \| 'hardened'` | No | Initial active scenario variant (defaults to `'vulnerable'`) |
+
+---
+
+## 🏷️ Multi-VLAN Color-Coding & Visual 802.1Q Tagging
+
+Native VLAN domain visualization and IEEE 802.1Q frame tagging:
+1. **Access Ports & VLAN Accent Strokes**:
+   - Access links and endpoints visually display their assigned VLAN color palette (e.g. `#38bdf8` for VLAN 10, `#34d399` for VLAN 20).
+   - Port badges feature VLAN identification chips (`[V10]`, `[V20]`) and matching LED status rings.
+2. **802.1Q Trunk Multi-Strand Cables**:
+   - Trunk links carrying multiple VLANs render alternating multi-color vector dash segments with an underlay casing line.
+   - Dedicated midpoint badges indicate trunk mode and allowed VLANs (e.g., `802.1Q: [10, 20, 99]`).
+3. **Dynamic 802.1Q Packet Badges**:
+   - Frames in transit across 802.1Q trunk links render an explicit visual 802.1Q VLAN tag badge (e.g. `[VLAN 10]`) with a colored halo.
+   - Frames exiting an access port show an `[Untagged]` state indicator, reflecting 802.1Q tag stripping on egress.
+4. **VLAN Legend & Broadcast Domain Isolation Filter**:
+   - Interactive canvas HUD overlay allowing users to view all configured VLAN domains or isolate a single broadcast domain.
+   - Filtering dims non-member links and devices with grayscale attenuation while bathing active VLAN domain members in a glowing aura.
+5. **Full Backward Compatibility**:
+   - Scenarios without VLAN attributes render standard interface cables and badges with zero extra clutter.
 
 ---
 

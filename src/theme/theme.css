@@ -1540,4 +1540,404 @@
   flex-shrink: 0;
 }
 
+/* ==========================================================================
+   MULTI-VLAN COLOR-CODING & 802.1Q VISUAL TAGGING STYLES
+   ========================================================================== */
+
+/* Cable VLAN Accents & Strands */
+.rnlv-cable-vlan-accent {
+  stroke-linecap: butt;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.rnlv-vlan-highlight-halo {
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+  animation: rnlv-vlan-halo-pulse 2s ease-in-out infinite;
+}
+
+@keyframes rnlv-vlan-halo-pulse {
+  0%, 100% { opacity: 0.35; stroke-width: 8px; }
+  50% { opacity: 0.6; stroke-width: 10px; }
+}
+
+.rnlv-trunk-multi-strand {
+  pointer-events: none;
+}
+
+.rnlv-trunk-casing {
+  pointer-events: none;
+}
+
+.rnlv-trunk-vlan-strand {
+  stroke-linecap: butt;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.rnlv-led-vlan-ring {
+  pointer-events: none;
+}
+
+/* Midpoint Trunk Badges */
+.rnlv-trunk-badge-group {
+  pointer-events: none;
+}
+
+.rnlv-trunk-badge-pill {
+  fill: rgba(15, 23, 42, 0.92);
+  stroke: var(--rnlv-border-default);
+  stroke-width: 1px;
+}
+
+.rnlv-trunk-badge-label {
+  letter-spacing: 0.4px;
+}
+
+/* 802.1Q Tag Badges on Simulation Packet */
+.rnlv-packet-8021q-badge {
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
+}
+
+.rnlv-packet-8021q-pill {
+  transition: all 0.2s ease;
+}
+
+.rnlv-packet-8021q-text {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+.rnlv-packet-untagged-badge {
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.4));
+}
+
+/* VLAN Broadcast Domain Overlay & Legend HUD */
+.rnlv-vlan-overlay-root {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 25;
+  user-select: none;
+}
+
+.rnlv-vlan-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: var(--rnlv-bg-secondary);
+  border: 1px solid var(--rnlv-border-default);
+  border-radius: 8px;
+  padding: 5px 10px;
+  color: var(--rnlv-text-primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  transition: all 0.15s ease;
+}
+
+.rnlv-vlan-toggle-btn:hover {
+  background-color: var(--rnlv-bg-tertiary);
+  border-color: var(--rnlv-border-accent);
+}
+
+.rnlv-vlan-toggle-btn.is-open {
+  border-color: var(--rnlv-accent-teal);
+  background-color: var(--rnlv-bg-tertiary);
+}
+
+.rnlv-vlan-toggle-btn.is-filtered {
+  border-color: var(--rnlv-accent-teal);
+  box-shadow: 0 0 10px rgba(74, 189, 172, 0.25);
+}
+
+.rnlv-vlan-icon {
+  color: var(--rnlv-accent-teal);
+}
+
+.rnlv-vlan-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.rnlv-vlan-count-badge {
+  font-size: 0.7rem;
+  background-color: var(--rnlv-bg-primary);
+  color: var(--rnlv-text-secondary);
+  padding: 1px 5px;
+  border-radius: 10px;
+  border: 1px solid var(--rnlv-border-subtle);
+}
+
+.rnlv-vlan-active-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+  background-color: rgba(15, 23, 42, 0.6);
+}
+
+.rnlv-vlan-active-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* Expanded VLAN Panel */
+.rnlv-vlan-panel {
+  position: absolute;
+  top: 38px;
+  left: 0;
+  width: 280px;
+  background-color: var(--rnlv-bg-secondary);
+  border: 1px solid var(--rnlv-border-default);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: rnlv-vlan-pop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 30;
+}
+
+@keyframes rnlv-vlan-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.rnlv-vlan-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--rnlv-border-subtle);
+}
+
+.rnlv-vlan-panel-title-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--rnlv-text-primary);
+}
+
+.rnlv-vlan-panel-icon {
+  color: var(--rnlv-accent-teal);
+}
+
+.rnlv-vlan-panel-close {
+  background: transparent;
+  border: none;
+  color: var(--rnlv-text-muted);
+  cursor: pointer;
+  padding: 2px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+
+.rnlv-vlan-panel-close:hover {
+  color: var(--rnlv-text-primary);
+  background-color: var(--rnlv-bg-tertiary);
+}
+
+.rnlv-vlan-panel-subtitle {
+  font-size: 0.7rem;
+  color: var(--rnlv-text-muted);
+  line-height: 1.3;
+}
+
+.rnlv-vlan-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.rnlv-vlan-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background-color: var(--rnlv-bg-primary);
+  border: 1px solid var(--rnlv-border-subtle);
+  color: var(--rnlv-text-primary);
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+  width: 100%;
+}
+
+.rnlv-vlan-item:hover {
+  background-color: var(--rnlv-bg-tertiary);
+  border-color: var(--rnlv-border-default);
+}
+
+.rnlv-vlan-item.active {
+  background-color: rgba(14, 165, 233, 0.1);
+  border-color: var(--rnlv-accent-teal);
+}
+
+.rnlv-vlan-item-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.rnlv-vlan-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.rnlv-vlan-all-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: conic-gradient(#38bdf8, #34d399, #f87171, #fbbf24, #a855f7, #38bdf8);
+  flex-shrink: 0;
+}
+
+.rnlv-vlan-item-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rnlv-vlan-item-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.rnlv-vlan-vid {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.rnlv-vlan-name {
+  font-size: 0.75rem;
+  color: var(--rnlv-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rnlv-vlan-subnet {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.65rem;
+  color: var(--rnlv-text-muted);
+}
+
+.rnlv-vlan-item-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.rnlv-vlan-links-count {
+  font-size: 0.65rem;
+  color: var(--rnlv-text-muted);
+  background-color: var(--rnlv-bg-secondary);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.rnlv-vlan-check-icon {
+  color: var(--rnlv-accent-teal);
+  flex-shrink: 0;
+}
+
+/* Legend Guide Footer */
+.rnlv-vlan-guide-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding-top: 6px;
+  border-top: 1px solid var(--rnlv-border-subtle);
+  font-size: 0.68rem;
+  color: var(--rnlv-text-secondary);
+}
+
+.rnlv-vlan-guide-entry {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.rnlv-guide-sample {
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.rnlv-sample-access {
+  background-color: #38bdf8;
+}
+
+.rnlv-sample-trunk {
+  background: repeating-linear-gradient(90deg, #38bdf8, #38bdf8 4px, #34d399 4px, #34d399 8px);
+}
+
+/* Light theme overrides for VLAN elements */
+.rnlv-root[data-theme='light'] .rnlv-vlan-toggle-btn {
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.rnlv-root[data-theme='light'] .rnlv-vlan-toggle-btn:hover {
+  background-color: #f1f5f9;
+}
+
+.rnlv-root[data-theme='light'] .rnlv-vlan-panel {
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+}
+
+.rnlv-root[data-theme='light'] .rnlv-vlan-item {
+  background-color: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+.rnlv-root[data-theme='light'] .rnlv-vlan-item:hover {
+  background-color: #f1f5f9;
+}
+
+.rnlv-root[data-theme='light'] .rnlv-trunk-badge-pill {
+  fill: rgba(255, 255, 255, 0.95);
+  stroke: #cbd5e1;
+}
+
+.rnlv-root[data-theme='light'] .rnlv-trunk-casing {
+  stroke: rgba(255, 255, 255, 0.9);
+}
+
 

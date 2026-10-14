@@ -26,7 +26,10 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
   onDeviceSelect,
   onDeviceMove,
   initialVariant,
-  onVariantChange
+  onVariantChange,
+  activeVlanFilter,
+  onVlanFilterChange,
+  showVlanLegend
 }) => {
   // Parse input scenario
   const parseResult = useMemo(() => parseLabScenario(scenario), [scenario]);
@@ -481,6 +484,10 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
           onZoomIn={handleZoomIn}
           onZoomOut={handleZoomOut}
           onZoomReset={handleZoomReset}
+          vlans={labData.vlans}
+          activeVlanFilter={activeVlanFilter}
+          onVlanFilterChange={onVlanFilterChange}
+          showVlanLegend={showVlanLegend}
         />
 
         {/* Interactive Splitter Handle for Resizing CLI Inspector */}

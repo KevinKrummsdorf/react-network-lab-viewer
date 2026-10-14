@@ -34,6 +34,13 @@ export interface TranslationDictionary {
   zoomIn: string;
   zoomOut: string;
   resetZoom: string;
+  vlanLegend: string;
+  vlanOverview: string;
+  vlanBroadcastDomain: string;
+  tagged8021q: string;
+  untagged: string;
+  accessPort: string;
+  trunkPort: string;
 }
 
 export const translations: Record<SupportedLanguage, TranslationDictionary> = {
@@ -70,7 +77,14 @@ export const translations: Record<SupportedLanguage, TranslationDictionary> = {
     noCommands: 'No operational state commands available.',
     zoomIn: 'Zoom In',
     zoomOut: 'Zoom Out',
-    resetZoom: 'Reset Zoom (100%)'
+    resetZoom: 'Reset Zoom (100%)',
+    vlanLegend: 'VLANs',
+    vlanOverview: 'All VLANs',
+    vlanBroadcastDomain: 'VLAN Broadcast Domains',
+    tagged8021q: '802.1Q Tagged',
+    untagged: 'Untagged',
+    accessPort: 'Access Port',
+    trunkPort: '802.1Q Trunk'
   },
   de: {
     downloadPkt: '.PKT Herunterladen',
@@ -105,6 +119,13 @@ export const translations: Record<SupportedLanguage, TranslationDictionary> = {
     noCommands: 'Keine Befehle für dieses Gerät verfügbar.',
     zoomIn: 'Vergrößern',
     zoomOut: 'Verkleinern',
-    resetZoom: 'Zoom zurücksetzen (100%)'
+    resetZoom: 'Zoom zurücksetzen (100%)',
+    vlanLegend: 'VLANs',
+    vlanOverview: 'Alle VLANs',
+    vlanBroadcastDomain: 'VLAN-Broadcast-Domänen',
+    tagged8021q: '802.1Q Getaggt',
+    untagged: 'Ungetaggt',
+    accessPort: 'Access-Port',
+    trunkPort: '802.1Q-Trunk'
   }
 };

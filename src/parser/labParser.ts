@@ -1,4 +1,4 @@
-import { LabScenarioData, ParseResult, DeviceType, CableType } from '../types';
+import { LabScenarioData, ParseResult, DeviceType, CableType, PortMode } from '../types';
 
 const VALID_DEVICE_TYPES: Set<DeviceType> = new Set([
   'router',
@@ -15,6 +15,12 @@ const VALID_CABLE_TYPES: Set<CableType> = new Set([
   'fiber',
   'serial',
   'console'
+]);
+
+const VALID_PORT_MODES: Set<PortMode> = new Set([
+  'access',
+  'trunk',
+  'routed'
 ]);
 
 export function parseLabScenario(input: string | LabScenarioData): ParseResult<LabScenarioData> {
@@ -62,6 +68,52 @@ export function parseLabScenario(input: string | LabScenarioData): ParseResult<L
 
   if (!Array.isArray(obj.links)) {
     return { success: false, error: 'Missing or invalid required field: "links" must be an array' };
+  }
+
+  // Validate optional vlans
+  if (obj.vlans !== undefined) {
+    if (!Array.isArray(obj.vlans)) {
+      return { success: false, error: 'Optional field "vlans" must be an array if provided' };
+    }
+    const vlanIdSet = new Set<number>();
+    for (let i = 0; i < obj.vlans.length; i++) {
+      const v = obj.vlans[i];
+      if (typeof v !== 'object' || v === null || Array.isArray(v)) {
+        return { success: false, error: `VLAN at index ${i} is not a valid object` };
+      }
+      const vlanObj = v as Record<string, unknown>;
+      if (
+        typeof vlanObj.id !== 'number' ||
+        !Number.isInteger(vlanObj.id) ||
+        vlanObj.id < 1 ||
+        vlanObj.id > 4094
+      ) {
+        return {
+          success: false,
+          error: `VLAN at index ${i} has invalid "id": must be an integer between 1 and 4094 (got ${vlanObj.id})`
+        };
+      }
+      if (vlanIdSet.has(vlanObj.id)) {
+        return { success: false, error: `Duplicate VLAN id detected: ${vlanObj.id}` };
+      }
+      vlanIdSet.add(vlanObj.id);
+
+      if (typeof vlanObj.name !== 'string' || !vlanObj.name.trim()) {
+        return { success: false, error: `VLAN at index ${i} is missing valid "name"` };
+      }
+
+      if (typeof vlanObj.color !== 'string' || !vlanObj.color.trim()) {
+        return { success: false, error: `VLAN at index ${i} is missing valid "color"` };
+      }
+
+      if (vlanObj.subnet !== undefined && typeof vlanObj.subnet !== 'string') {
+        return { success: false, error: `VLAN at index ${i} "subnet" must be a string` };
+      }
+
+      if (vlanObj.description !== undefined && typeof vlanObj.description !== 'string') {
+        return { success: false, error: `VLAN at index ${i} "description" must be a string` };
+      }
+    }
   }
 
   // Validate devices
@@ -176,6 +228,64 @@ export function parseLabScenario(input: string | LabScenarioData): ParseResult<L
         success: false,
         error: `Link "${link.id}" has invalid cableType "${link.cableType}". Valid types are: ${Array.from(VALID_CABLE_TYPES).join(', ')}`
       };
+    }
+
+    // Validate optional vlanConfig (or alias vlan)
+    const rawVlanCfg = (link as Record<string, unknown>).vlanConfig ?? (link as Record<string, unknown>).vlan;
+    if (rawVlanCfg !== undefined) {
+      if (typeof rawVlanCfg !== 'object' || rawVlanCfg === null || Array.isArray(rawVlanCfg)) {
+        return { success: false, error: `Link "${link.id}" has invalid vlanConfig: must be an object` };
+      }
+      const vlanCfg = rawVlanCfg as Record<string, unknown>;
+      if (!VALID_PORT_MODES.has(vlanCfg.mode as PortMode)) {
+        return {
+          success: false,
+          error: `Link "${link.id}" has invalid port mode "${vlanCfg.mode}". Valid modes are: ${Array.from(VALID_PORT_MODES).join(', ')}`
+        };
+      }
+      if (vlanCfg.mode === 'access') {
+        if (
+          vlanCfg.accessVlan !== undefined &&
+          (typeof vlanCfg.accessVlan !== 'number' ||
+            !Number.isInteger(vlanCfg.accessVlan) ||
+            vlanCfg.accessVlan < 1 ||
+            vlanCfg.accessVlan > 4094)
+        ) {
+          return {
+            success: false,
+            error: `Link "${link.id}" has invalid accessVlan: must be an integer between 1 and 4094 (got ${vlanCfg.accessVlan})`
+          };
+        }
+      } else if (vlanCfg.mode === 'trunk') {
+        if (vlanCfg.allowedVlans !== undefined) {
+          if (!Array.isArray(vlanCfg.allowedVlans)) {
+            return { success: false, error: `Link "${link.id}" trunk allowedVlans must be an array of numbers` };
+          }
+          for (let a = 0; a < vlanCfg.allowedVlans.length; a++) {
+            const vId = vlanCfg.allowedVlans[a];
+            if (typeof vId !== 'number' || !Number.isInteger(vId) || vId < 1 || vId > 4094) {
+              return {
+                success: false,
+                error: `Link "${link.id}" trunk allowedVlans contains invalid VLAN ID at index ${a}: ${vId}`
+              };
+            }
+          }
+        }
+        if (
+          vlanCfg.nativeVlan !== undefined &&
+          (typeof vlanCfg.nativeVlan !== 'number' ||
+            !Number.isInteger(vlanCfg.nativeVlan) ||
+            vlanCfg.nativeVlan < 1 ||
+            vlanCfg.nativeVlan > 4094)
+        ) {
+          return {
+            success: false,
+            error: `Link "${link.id}" trunk nativeVlan must be an integer between 1 and 4094 (got ${vlanCfg.nativeVlan})`
+          };
+        }
+      }
+      // Normalize onto link.vlanConfig
+      (link as Record<string, unknown>).vlanConfig = vlanCfg;
     }
   }
 
@@ -312,6 +422,21 @@ function validateStep(
           return { success: false, error: `${contextLabel} at index ${i} deviceStates for "${ds.deviceId}" command at index ${k} must have "output" string` };
         }
       }
+    }
+  }
+
+  // Validate optional step vlanId
+  if (stepObj.vlanId !== undefined) {
+    if (
+      typeof stepObj.vlanId !== 'number' ||
+      !Number.isInteger(stepObj.vlanId) ||
+      stepObj.vlanId < 0 ||
+      stepObj.vlanId > 4095
+    ) {
+      return {
+        success: false,
+        error: `${contextLabel} at index ${i} has invalid "vlanId": must be an integer between 0 and 4095 (got ${stepObj.vlanId})`
+      };
     }
   }
 

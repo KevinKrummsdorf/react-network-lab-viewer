@@ -71,7 +71,7 @@ function extractDeviceIp(device?: NetworkDevice, fallbackIp = '192.168.10.1'): s
 export function synthesizePdu(
   step: SimulationStep,
   devices: NetworkDevice[] = [],
-  _links: NetworkLink[] = []
+  links: NetworkLink[] = []
 ): PduDetails {
   const srcDev = devices.find((d) => d.id === step.source);
   const tgtDev = devices.find((d) => d.id === step.target);
@@ -83,6 +83,19 @@ export function synthesizePdu(
   const dstIp = extractDeviceIp(tgtDev, '192.168.10.1');
   const tgtIp = dstIp;
 
+  const activeLink = links.find((l) =>
+    l.id === step.affectedLinkId ||
+    (l.source === step.source && l.target === step.target) ||
+    (l.source === step.target && l.target === step.source)
+  );
+
+  const isTrunk = activeLink?.vlanConfig?.mode === 'trunk';
+  const resolvedVlanId =
+    step.vlanId ??
+    (isTrunk
+      ? (activeLink?.vlanConfig?.allowedVlans?.[0] ?? activeLink?.vlanConfig?.nativeVlan ?? 10)
+      : activeLink?.vlanConfig?.accessVlan);
+
   const label = (step.packetLabel || '').toLowerCase();
   const title = (step.title || '').toLowerCase();
   const explanation = (step.explanation || '').toLowerCase();
@@ -93,7 +106,8 @@ export function synthesizePdu(
       layer2: {
         srcMac,
         dstMac: 'FF:FF:FF:FF:FF:FF',
-        etherType: 'ARP'
+        etherType: isTrunk ? '802.1Q' : 'ARP',
+        ...(resolvedVlanId !== undefined ? { vlanId: resolvedVlanId } : {})
       },
       layer3: {
         srcIp,
@@ -110,7 +124,8 @@ export function synthesizePdu(
       layer2: {
         srcMac,
         dstMac: 'FF:FF:FF:FF:FF:FF',
-        etherType: 'IPv4'
+        etherType: isTrunk ? '802.1Q' : 'IPv4',
+        ...(resolvedVlanId !== undefined ? { vlanId: resolvedVlanId } : {})
       },
       layer3: {
         srcIp: '0.0.0.0',
@@ -133,20 +148,22 @@ export function synthesizePdu(
       layer2: {
         srcMac,
         dstMac: '01:80:C2:00:00:03', // PAE Group Address
-        etherType: 'EAPOL'
+        etherType: isTrunk ? '802.1Q' : 'EAPOL',
+        ...(resolvedVlanId !== undefined ? { vlanId: resolvedVlanId } : {})
       },
       notes: 'IEEE 802.1X EAPOL-Start / EAP-Response Identity Frame'
     };
   }
 
   // 4. 802.1Q Tagged VLAN Trunk Frame
-  if (label.includes('802.1q') || label.includes('trunk') || title.includes('trunk') || title.includes('802.1q')) {
+  if (isTrunk || label.includes('802.1q') || label.includes('trunk') || title.includes('trunk') || title.includes('802.1q')) {
+    const vlanNum = resolvedVlanId ?? 10;
     return {
       layer2: {
         srcMac,
         dstMac: tgtMac,
         etherType: '802.1Q',
-        vlanId: 10
+        vlanId: vlanNum
       },
       layer3: {
         srcIp,
@@ -154,7 +171,7 @@ export function synthesizePdu(
         protocol: 'IPv4',
         ttl: 64
       },
-      notes: '802.1Q Virtual LAN Tagged Frame (VLAN ID: 10, Priority: Best Effort)'
+      notes: `802.1Q Virtual LAN Tagged Frame (VLAN ID: ${vlanNum}, Priority: Best Effort)`
     };
   }
 
@@ -164,7 +181,8 @@ export function synthesizePdu(
       layer2: {
         srcMac,
         dstMac: tgtMac,
-        etherType: 'IPv4'
+        etherType: isTrunk ? '802.1Q' : 'IPv4',
+        ...(resolvedVlanId !== undefined ? { vlanId: resolvedVlanId } : {})
       },
       layer3: {
         srcIp,
@@ -188,7 +206,8 @@ export function synthesizePdu(
       layer2: {
         srcMac,
         dstMac: tgtMac,
-        etherType: 'IPv4'
+        etherType: isTrunk ? '802.1Q' : 'IPv4',
+        ...(resolvedVlanId !== undefined ? { vlanId: resolvedVlanId } : {})
       },
       layer3: {
         srcIp,
@@ -209,7 +228,8 @@ export function synthesizePdu(
     layer2: {
       srcMac,
       dstMac: tgtMac,
-      etherType: 'IPv4'
+      etherType: isTrunk ? '802.1Q' : 'IPv4',
+      ...(resolvedVlanId !== undefined ? { vlanId: resolvedVlanId } : {})
     },
     layer3: {
       srcIp,

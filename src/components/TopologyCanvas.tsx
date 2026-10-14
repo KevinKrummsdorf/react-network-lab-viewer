@@ -1,7 +1,8 @@
 import React, { useMemo, useRef, useState, useCallback, useEffect } from 'react';
-import { NetworkDevice, NetworkLink, SimulationStep, DeviceType } from '../types';
+import { NetworkDevice, NetworkLink, SimulationStep, DeviceType, VlanDefinition } from '../types';
 import { resolveStepPdu } from '../utils/pduSynthesizer';
 import { SupportedLanguage, translations } from '../i18n/translations';
+import { VlanLegendOverlay } from './VlanLegendOverlay';
 import {
   CiscoRouter,
   CiscoSwitch,
@@ -13,6 +14,32 @@ import {
 
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 3.0;
+
+const DEFAULT_VLAN_COLORS: Record<number, string> = {
+  1: '#94a3b8',
+  10: '#38bdf8', // Sky Blue
+  20: '#34d399', // Emerald Green
+  30: '#f87171', // Coral Red
+  40: '#fbbf24', // Amber
+  50: '#a855f7', // Purple
+  99: '#f59e0b', // Native / Mgmt Amber
+  100: '#ec4899', // Pink
+};
+
+function getVlanColorFromMap(
+  vlanId: number,
+  vlanMap: Map<number, VlanDefinition>
+): string {
+  if (vlanMap.has(vlanId)) {
+    return vlanMap.get(vlanId)!.color;
+  }
+  if (DEFAULT_VLAN_COLORS[vlanId]) {
+    return DEFAULT_VLAN_COLORS[vlanId];
+  }
+  // Deterministic high-contrast HSL color for any arbitrary VLAN ID
+  const hue = (vlanId * 137.508) % 360;
+  return `hsl(${Math.round(hue)}, 80%, 60%)`;
+}
 
 interface TopologyCanvasProps {
   devices: NetworkDevice[];
@@ -33,6 +60,10 @@ interface TopologyCanvasProps {
   onZoomIn?: () => void;
   onZoomOut?: () => void;
   onZoomReset?: () => void;
+  vlans?: VlanDefinition[];
+  activeVlanFilter?: number | 'all' | null;
+  onVlanFilterChange?: (vlanId: number | 'all' | null) => void;
+  showVlanLegend?: boolean;
 }
 
 export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
@@ -53,7 +84,11 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
   onPanChange,
   onZoomIn: propOnZoomIn,
   onZoomOut: propOnZoomOut,
-  onZoomReset: propOnZoomReset
+  onZoomReset: propOnZoomReset,
+  vlans = [],
+  activeVlanFilter: controlledVlanFilter,
+  onVlanFilterChange,
+  showVlanLegend = true
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isPacketHovered, setIsPacketHovered] = useState<boolean>(false);
@@ -88,6 +123,51 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
     },
     [onZoomChange, onPanChange]
   );
+
+  // VLAN filter state: controlled or uncontrolled
+  const [internalVlanFilter, setInternalVlanFilter] = useState<number | 'all' | null>(null);
+  const activeVlanFilter = controlledVlanFilter !== undefined ? controlledVlanFilter : internalVlanFilter;
+
+  const handleVlanFilterChange = useCallback((vlanId: number | 'all' | null) => {
+    setInternalVlanFilter(vlanId);
+    if (onVlanFilterChange) {
+      onVlanFilterChange(vlanId);
+    }
+  }, [onVlanFilterChange]);
+
+  const vlanMap = useMemo(() => {
+    const map = new Map<number, VlanDefinition>();
+    vlans.forEach((v) => map.set(v.id, v));
+    return map;
+  }, [vlans]);
+
+  const getVlanColor = useCallback((vlanId: number): string => {
+    return getVlanColorFromMap(vlanId, vlanMap);
+  }, [vlanMap]);
+
+  const isLinkInActiveVlan = useCallback((link: NetworkLink): boolean => {
+    if (activeVlanFilter === null || activeVlanFilter === 'all') return true;
+    const vlanCfg = link.vlanConfig || link.vlan;
+    if (!vlanCfg) return false;
+    if (vlanCfg.mode === 'access') {
+      return vlanCfg.accessVlan === activeVlanFilter;
+    }
+    if (vlanCfg.mode === 'trunk') {
+      return (
+        Boolean(vlanCfg.allowedVlans?.includes(activeVlanFilter)) ||
+        vlanCfg.nativeVlan === activeVlanFilter
+      );
+    }
+    return false;
+  }, [activeVlanFilter]);
+
+  const isDeviceInActiveVlan = useCallback((deviceId: string): boolean => {
+    if (activeVlanFilter === null || activeVlanFilter === 'all') return true;
+    return links.some((link) => {
+      if (link.source !== deviceId && link.target !== deviceId) return false;
+      return isLinkInActiveVlan(link);
+    });
+  }, [activeVlanFilter, links, isLinkInActiveVlan]);
 
   // Dragging state
   const [draggingDeviceId, setDraggingDeviceId] = useState<string | null>(null);
@@ -489,6 +569,21 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
           const currentStatus = linkStatusOverrides[link.id] || link.status || 'up';
           const isErrDisabled = currentStatus === 'err-disabled';
 
+          const vlanCfg = link.vlanConfig || link.vlan;
+          const isAccess = vlanCfg?.mode === 'access';
+          const isTrunk = vlanCfg?.mode === 'trunk';
+          const accessVlan = isAccess ? vlanCfg?.accessVlan : undefined;
+          const accessColor = accessVlan !== undefined ? getVlanColor(accessVlan) : undefined;
+          const allowedVlans = isTrunk
+            ? (vlanCfg?.allowedVlans && vlanCfg.allowedVlans.length > 0
+                ? vlanCfg.allowedVlans
+                : (vlanCfg?.nativeVlan ? [vlanCfg.nativeVlan] : [10, 20]))
+            : [];
+
+          const isLinkActiveInFilter = isLinkInActiveVlan(link);
+          const isDimmed = (activeVlanFilter !== null && activeVlanFilter !== 'all') && !isLinkActiveInFilter;
+          const isHighlighted = (activeVlanFilter !== null && activeVlanFilter !== 'all') && isLinkActiveInFilter;
+
           // Coordinates scaled to 1000x1000 coordinate space
           const x1 = src.x * 10;
           const y1 = src.y * 10;
@@ -523,8 +618,36 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
           const badgeText = link.standard || '';
           const badgeWidth = Math.max(50, badgeText.length * 6.5 + 16);
 
+          // Trunk badge text & width
+          const trunkBadgeText = `802.1Q: [${allowedVlans.join(', ')}]`;
+          const trunkBadgeWidth = Math.max(76, trunkBadgeText.length * 6.2 + 20);
+
           return (
-            <g key={link.id} data-testid={`link-group-${link.id}`}>
+            <g
+              key={link.id}
+              data-testid={`link-group-${link.id}`}
+              className={`rnlv-link-group ${isDimmed ? 'is-vlan-dimmed' : ''} ${isHighlighted ? 'is-vlan-highlighted' : ''}`}
+              style={{
+                opacity: isDimmed ? 0.15 : 1,
+                transition: 'opacity 0.25s ease'
+              }}
+            >
+              {/* Highlight Aura when active in filtered VLAN */}
+              {isHighlighted && (
+                <line
+                  x1={x1}
+                  y1={y1}
+                  x2={x2}
+                  y2={y2}
+                  stroke={accessColor || '#38bdf8'}
+                  strokeWidth="8"
+                  opacity="0.35"
+                  vectorEffect="non-scaling-stroke"
+                  className="rnlv-vlan-highlight-halo"
+                  data-testid={`vlan-highlight-halo-${link.id}`}
+                />
+              )}
+
               {/* Cable Line */}
               <line
                 x1={x1}
@@ -536,6 +659,65 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                 className={`rnlv-cable-path ${cableTypeClass} ${statusClass}`}
                 data-testid={`link-${link.id}`}
               />
+
+              {/* Access Port VLAN Accent Stroke */}
+              {isAccess && accessColor && (
+                <line
+                  x1={x1}
+                  y1={y1}
+                  x2={x2}
+                  y2={y2}
+                  stroke={accessColor}
+                  strokeWidth="2.5"
+                  strokeLinecap="butt"
+                  opacity="0.9"
+                  vectorEffect="non-scaling-stroke"
+                  className="rnlv-cable-vlan-accent"
+                  data-testid={`vlan-accent-${link.id}`}
+                />
+              )}
+
+              {/* 802.1Q Trunk Multi-Color Dash Segments */}
+              {isTrunk && allowedVlans.length > 0 && (
+                <g data-testid={`trunk-cables-${link.id}`} className="rnlv-trunk-multi-strand">
+                  {/* Underlay casing */}
+                  <line
+                    x1={x1}
+                    y1={y1}
+                    x2={x2}
+                    y2={y2}
+                    stroke="rgba(15, 23, 42, 0.9)"
+                    strokeWidth="5"
+                    strokeLinecap="butt"
+                    vectorEffect="non-scaling-stroke"
+                    className="rnlv-trunk-casing"
+                  />
+                  {allowedVlans.map((vId, idx) => {
+                    const strandColor = getVlanColor(vId);
+                    const totalStrands = allowedVlans.length;
+                    const dashLen = 14;
+                    const gapLen = dashLen * (totalStrands - 1);
+                    const offset = idx * dashLen;
+                    return (
+                      <line
+                        key={`trunk-strand-${link.id}-${vId}`}
+                        x1={x1}
+                        y1={y1}
+                        x2={x2}
+                        y2={y2}
+                        stroke={strandColor}
+                        strokeWidth="3.2"
+                        strokeDasharray={`${dashLen} ${gapLen}`}
+                        strokeDashoffset={-offset}
+                        strokeLinecap="butt"
+                        vectorEffect="non-scaling-stroke"
+                        className="rnlv-trunk-vlan-strand"
+                        data-testid={`trunk-segment-${link.id}-${vId}`}
+                      />
+                    );
+                  })}
+                </g>
+              )}
 
               {/* Status LEDs on cable endpoints */}
               <circle
@@ -555,6 +737,36 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                 data-testid={`led-tgt-${link.id}`}
               />
 
+              {/* LED VLAN Accent Rings for Access Ports */}
+              {isAccess && accessColor && (
+                <>
+                  <circle
+                    cx={ledSrcX}
+                    cy={ledSrcY}
+                    r="7"
+                    fill="none"
+                    stroke={accessColor}
+                    strokeWidth="1.5"
+                    opacity="0.85"
+                    vectorEffect="non-scaling-stroke"
+                    className="rnlv-led-vlan-ring"
+                    data-testid={`led-vlan-ring-src-${link.id}`}
+                  />
+                  <circle
+                    cx={ledTgtX}
+                    cy={ledTgtY}
+                    r="7"
+                    fill="none"
+                    stroke={accessColor}
+                    strokeWidth="1.5"
+                    opacity="0.85"
+                    vectorEffect="non-scaling-stroke"
+                    className="rnlv-led-vlan-ring"
+                    data-testid={`led-vlan-ring-tgt-${link.id}`}
+                  />
+                </>
+              )}
+
               {/* Source Port Badge with background pill */}
               {link.sourcePort && (
                 <g
@@ -562,17 +774,30 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                   transform={`translate(${srcPortX}, ${srcPortY}) scale(${1 / activeZoom})`}
                 >
                   <rect
-                    x={-(link.sourcePort.length * 3.5 + 5)}
+                    x={-(link.sourcePort.length * 3.5 + 5 + (accessColor ? 5 : 0))}
                     y={-18}
-                    width={link.sourcePort.length * 7 + 10}
+                    width={link.sourcePort.length * 7 + 10 + (accessColor ? 10 : 0)}
                     height="14"
                     rx="3"
                     ry="3"
                     vectorEffect="non-scaling-stroke"
                     className="rnlv-badge-pill"
+                    style={{
+                      borderColor: accessColor,
+                      stroke: accessColor || undefined
+                    }}
                   />
+                  {accessColor && (
+                    <circle
+                      cx={-(link.sourcePort.length * 3.5) - 1}
+                      cy={-11}
+                      r="2.5"
+                      fill={accessColor}
+                      data-testid={`vlan-port-dot-src-${link.id}`}
+                    />
+                  )}
                   <text
-                    x={0}
+                    x={accessColor ? 4 : 0}
                     y={-8}
                     textAnchor="middle"
                     className="rnlv-port-badge"
@@ -595,17 +820,30 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                   transform={`translate(${tgtPortX}, ${tgtPortY}) scale(${1 / activeZoom})`}
                 >
                   <rect
-                    x={-(link.targetPort.length * 3.5 + 5)}
+                    x={-(link.targetPort.length * 3.5 + 5 + (accessColor ? 5 : 0))}
                     y={-18}
-                    width={link.targetPort.length * 7 + 10}
+                    width={link.targetPort.length * 7 + 10 + (accessColor ? 10 : 0)}
                     height="14"
                     rx="3"
                     ry="3"
                     vectorEffect="non-scaling-stroke"
                     className="rnlv-badge-pill"
+                    style={{
+                      borderColor: accessColor,
+                      stroke: accessColor || undefined
+                    }}
                   />
+                  {accessColor && (
+                    <circle
+                      cx={-(link.targetPort.length * 3.5) - 1}
+                      cy={-11}
+                      r="2.5"
+                      fill={accessColor}
+                      data-testid={`vlan-port-dot-tgt-${link.id}`}
+                    />
+                  )}
                   <text
-                    x={0}
+                    x={accessColor ? 4 : 0}
                     y={-8}
                     textAnchor="middle"
                     className="rnlv-port-badge"
@@ -652,6 +890,40 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                   </text>
                 </g>
               )}
+
+              {/* Explicit 802.1Q Trunk Badge at midpoint */}
+              {isTrunk && (
+                <g
+                  data-testid={`trunk-badge-${link.id}`}
+                  transform={`translate(${midX}, ${midY + (link.standard ? 16 : 0)}) scale(${1 / activeZoom})`}
+                  className="rnlv-trunk-badge-group"
+                >
+                  <rect
+                    x={-trunkBadgeWidth / 2}
+                    y={-8}
+                    width={trunkBadgeWidth}
+                    height="16"
+                    rx="3"
+                    ry="3"
+                    vectorEffect="non-scaling-stroke"
+                    className="rnlv-badge-pill rnlv-trunk-badge-pill"
+                  />
+                  <text
+                    x={0}
+                    y={3}
+                    textAnchor="middle"
+                    className="rnlv-trunk-badge-label"
+                    style={{
+                      fontSize: '8.5px',
+                      fontWeight: 700,
+                      fontFamily: 'monospace',
+                      fill: '#38bdf8'
+                    }}
+                  >
+                    {trunkBadgeText}
+                  </text>
+                </g>
+              )}
             </g>
           );
         })}
@@ -662,6 +934,27 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
             const src = deviceMap.get(activeStep.source);
             const tgt = deviceMap.get(activeStep.target);
             if (!src || !tgt) return null;
+
+            const activeLink = links.find((l) =>
+              l.id === activeStep.affectedLinkId ||
+              (l.source === activeStep.source && l.target === activeStep.target) ||
+              (l.source === activeStep.target && l.target === activeStep.source)
+            );
+
+            const activeVlanCfg = activeLink?.vlanConfig || activeLink?.vlan;
+            const stepIsTrunk = activeVlanCfg?.mode === 'trunk';
+            const stepIsAccess = activeVlanCfg?.mode === 'access';
+
+            // Resolve PDU information for tooltip badge
+            const stepPdu = resolveStepPdu(activeStep, devices, links);
+
+            const activeVlanId =
+              activeStep.vlanId ??
+              stepPdu?.layer2?.vlanId ??
+              (stepIsAccess ? activeVlanCfg?.accessVlan : undefined) ??
+              (stepIsTrunk ? (activeVlanCfg?.allowedVlans?.[0] ?? activeVlanCfg?.nativeVlan ?? 10) : undefined);
+
+            const activeVlanColor = activeVlanId !== undefined ? getVlanColor(activeVlanId) : '#38bdf8';
 
             // Scaled coordinates in 1000x1000 coordinate space
             const x1 = src.x * 10;
@@ -687,8 +980,6 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
             const destPortX = x1 + dx * 0.82;
             const destPortY = y1 + dy * 0.82;
 
-            // Resolve PDU information for tooltip badge
-            const stepPdu = resolveStepPdu(activeStep, devices, links);
             const tooltipSrc = stepPdu?.layer3?.srcIp || stepPdu?.layer2?.srcMac || activeStep.source;
             const tooltipDst = stepPdu?.layer3?.dstIp || stepPdu?.layer2?.dstMac || activeStep.target;
             const pduTooltipText = `[PDU: ${tooltipSrc} -> ${tooltipDst}]`;
@@ -723,7 +1014,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                       y1={0}
                       x2={14}
                       y2={0}
-                      stroke={isDropped ? 'rgba(239, 68, 68, 0.4)' : 'rgba(14, 165, 233, 0.4)'}
+                      stroke={isDropped ? 'rgba(239, 68, 68, 0.4)' : (stepIsTrunk ? `${activeVlanColor}66` : 'rgba(14, 165, 233, 0.4)')}
                       strokeWidth="10"
                       strokeLinecap="round"
                     />
@@ -738,7 +1029,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                     rx={2.5}
                     ry={2.5}
                     className="rnlv-packet-envelope-body"
-                    fill={isDropped && hasArrived ? 'var(--rnlv-pulse-dropped)' : '#0ea5e9'}
+                    fill={isDropped && hasArrived ? 'var(--rnlv-pulse-dropped)' : (stepIsTrunk ? activeVlanColor : '#0ea5e9')}
                   />
                   {/* Flap lines for envelope */}
                   <path
@@ -784,6 +1075,85 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                       {activeStep.packetLabel}
                     </text>
                   </g>
+
+                  {/* Visual 802.1Q Frame Tagging badge when traveling on Trunk */}
+                  {stepIsTrunk && activeVlanId !== undefined && (
+                    <g
+                      data-testid="packet-8021q-tag-badge"
+                      className="rnlv-packet-8021q-badge"
+                      transform={`translate(0, 16) scale(${1 / activeZoom})`}
+                    >
+                      <rect
+                        x={-36}
+                        y={-7}
+                        width={72}
+                        height={14}
+                        rx={3}
+                        ry={3}
+                        vectorEffect="non-scaling-stroke"
+                        className="rnlv-packet-8021q-pill"
+                        style={{
+                          fill: 'rgba(15, 23, 42, 0.95)',
+                          stroke: activeVlanColor,
+                          strokeWidth: 1.4
+                        }}
+                      />
+                      <text
+                        x={0}
+                        y={3}
+                        textAnchor="middle"
+                        className="rnlv-packet-8021q-text"
+                        style={{
+                          fontSize: '8px',
+                          fontWeight: 700,
+                          fontFamily: 'monospace',
+                          fill: activeVlanColor
+                        }}
+                      >
+                        {`[VLAN ${activeVlanId}]`}
+                      </text>
+                    </g>
+                  )}
+
+                  {/* Untagged indicator when exiting an access port */}
+                  {stepIsAccess && (
+                    <g
+                      data-testid="packet-untagged-badge"
+                      className="rnlv-packet-untagged-badge"
+                      transform={`translate(0, 16) scale(${1 / activeZoom})`}
+                    >
+                      <rect
+                        x={-30}
+                        y={-6.5}
+                        width={60}
+                        height={13}
+                        rx={3}
+                        ry={3}
+                        vectorEffect="non-scaling-stroke"
+                        className="rnlv-packet-untagged-pill"
+                        style={{
+                          fill: 'rgba(15, 23, 42, 0.9)',
+                          stroke: 'var(--rnlv-text-muted)',
+                          strokeWidth: 0.9,
+                          strokeDasharray: '2 2'
+                        }}
+                      />
+                      <text
+                        x={0}
+                        y={2.5}
+                        textAnchor="middle"
+                        className="rnlv-packet-untagged-text"
+                        style={{
+                          fontSize: '7.2px',
+                          fontWeight: 600,
+                          fontFamily: 'monospace',
+                          fill: 'var(--rnlv-text-muted)'
+                        }}
+                      >
+                        [Untagged]
+                      </text>
+                    </g>
+                  )}
 
                   {/* Micro-tooltip badge on hover: [PDU: <srcIp> -> <dstIp>] */}
                   {isPacketHovered && (
@@ -875,14 +1245,18 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
       {devices.map((device) => {
         const isSelected = selectedDevice?.id === device.id;
         const isDragging = draggingDeviceId === device.id;
+        const isDeviceInVlan = isDeviceInActiveVlan(device.id);
+        const isDeviceDimmed = (activeVlanFilter !== null && activeVlanFilter !== 'all') && !isDeviceInVlan;
 
         return (
           <div
             key={device.id}
-            className={`rnlv-device-node ${isSelected ? 'selected' : ''} ${isDragging ? 'dragging' : ''}`}
+            className={`rnlv-device-node ${isSelected ? 'selected' : ''} ${isDragging ? 'dragging' : ''} ${isDeviceDimmed ? 'is-vlan-dimmed' : ''}`}
             style={{
               left: `${device.x}%`,
-              top: `${device.y}%`
+              top: `${device.y}%`,
+              opacity: isDeviceDimmed ? 0.25 : 1,
+              transition: 'opacity 0.25s ease'
             }}
             onPointerDown={(e) => handlePointerDown(e, device)}
             onPointerUp={(e) => handlePointerUp(e, device)}
@@ -973,6 +1347,17 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
           </svg>
         </button>
       </div>
+
+      {/* Floating VLAN Legend & Domain Isolation HUD */}
+      {showVlanLegend && vlans && vlans.length > 0 && (
+        <VlanLegendOverlay
+          vlans={vlans}
+          activeVlanFilter={activeVlanFilter}
+          onVlanFilterChange={handleVlanFilterChange}
+          language={language}
+          links={links}
+        />
+      )}
     </div>
   );
 };

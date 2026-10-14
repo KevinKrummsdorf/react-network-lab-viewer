@@ -375,4 +375,89 @@ describe('parseLabScenario', () => {
       expect(res2.error).toContain('Duplicate variant id');
     }
   });
+
+  it('validates scenario with multi-VLAN definitions and link vlanConfig successfully', () => {
+    const vlanScenario: LabScenarioData = {
+      ...validData,
+      vlans: [
+        { id: 10, name: 'Clients', color: '#38bdf8', subnet: '192.168.10.0/24' },
+        { id: 20, name: 'Servers', color: '#34d399', subnet: '192.168.20.0/24' }
+      ],
+      links: [
+        {
+          ...validData.links[0],
+          vlanConfig: {
+            mode: 'trunk',
+            allowedVlans: [10, 20],
+            nativeVlan: 1
+          }
+        }
+      ],
+      steps: [
+        {
+          step: 1,
+          title: 'VLAN 10 Traffic',
+          source: 'r1',
+          target: 'sw1',
+          packetLabel: 'HTTP',
+          result: 'delivered',
+          explanation: 'Access',
+          vlanId: 10
+        }
+      ]
+    };
+
+    const res = parseLabScenario(vlanScenario);
+    expect(res.success).toBe(true);
+    if (res.success) {
+      expect(res.data.vlans).toHaveLength(2);
+      expect(res.data.links[0].vlanConfig?.mode).toBe('trunk');
+      expect(res.data.links[0].vlanConfig?.allowedVlans).toEqual([10, 20]);
+      expect(res.data.steps?.[0].vlanId).toBe(10);
+    }
+  });
+
+  it('rejects duplicate VLAN IDs and invalid VLAN attributes', () => {
+    const dupVlans = {
+      ...validData,
+      vlans: [
+        { id: 10, name: 'VLAN 10', color: '#38bdf8' },
+        { id: 10, name: 'Duplicate VLAN 10', color: '#34d399' }
+      ]
+    };
+    const res1 = parseLabScenario(dupVlans as unknown as LabScenarioData);
+    expect(res1.success).toBe(false);
+    if (!res1.success) {
+      expect(res1.error).toContain('Duplicate VLAN id detected');
+    }
+
+    const invalidVlanId = {
+      ...validData,
+      vlans: [
+        { id: 5000, name: 'Invalid ID', color: '#38bdf8' }
+      ]
+    };
+    const res2 = parseLabScenario(invalidVlanId as unknown as LabScenarioData);
+    expect(res2.success).toBe(false);
+    if (!res2.success) {
+      expect(res2.error).toContain('between 1 and 4094');
+    }
+
+    const invalidLinkPortMode = {
+      ...validData,
+      links: [
+        {
+          ...validData.links[0],
+          vlanConfig: {
+            mode: 'invalid-mode'
+          }
+        }
+      ]
+    };
+    const res3 = parseLabScenario(invalidLinkPortMode as unknown as LabScenarioData);
+    expect(res3.success).toBe(false);
+    if (!res3.success) {
+      expect(res3.error).toContain('invalid port mode');
+    }
+  });
 });

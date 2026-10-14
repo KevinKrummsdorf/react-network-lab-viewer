@@ -51,6 +51,23 @@ export interface NetworkDevice {
   initialState?: DeviceCommandOutput[];
 }
 
+export interface VlanDefinition {
+  id: number;          // e.g. 10, 20, 99
+  name: string;        // e.g. "Clients", "Servers", "Management"
+  color: string;       // HEX or CSS variable (e.g. "#38bdf8", "#34d399", "#f87171")
+  subnet?: string;     // e.g. "192.168.10.0/24"
+  description?: string;
+}
+
+export type PortMode = 'access' | 'trunk' | 'routed';
+
+export interface LinkVlanConfig {
+  mode: PortMode;
+  accessVlan?: number;       // For access ports: single VLAN ID
+  allowedVlans?: number[];   // For 802.1Q trunks: array of allowed VLAN IDs (e.g. [10, 20, 99])
+  nativeVlan?: number;       // Trunk native VLAN (default 1)
+}
+
 export interface NetworkLink {
   id: string;
   source: string;
@@ -61,6 +78,8 @@ export interface NetworkLink {
   standard?: LinkStandard;
   speed?: string;
   status?: LinkStatus;
+  vlanConfig?: LinkVlanConfig;
+  vlan?: LinkVlanConfig; // Backward compatibility alias
 }
 
 export interface Layer2Header {
@@ -108,6 +127,7 @@ export interface SimulationStep {
   };
   pdu?: PduDetails;
   deviceStates?: DeviceStepState[];
+  vlanId?: number; // Explicit 802.1Q VLAN ID for this simulation step
 }
 
 export type SimulationVariantMode = 'vulnerable' | 'hardened';
@@ -136,6 +156,7 @@ export interface LabScenarioData {
   steps?: SimulationStep[]; // Fallback for simple single-track scenarios
   variants?: ScenarioVariant[]; // Multi-mode variants (Attack vs. Defense)
   defaultVariant?: SimulationVariantMode;
+  vlans?: VlanDefinition[]; // Multi-VLAN domain definitions
 }
 
 export type ParseResult<T> =
@@ -154,4 +175,7 @@ export interface NetworkLabPlayerProps {
   playbackSpeed?: number;
   initialVariant?: SimulationVariantMode;
   onVariantChange?: (variant: SimulationVariantMode) => void;
+  activeVlanFilter?: number | 'all' | null;
+  onVlanFilterChange?: (vlanId: number | 'all' | null) => void;
+  showVlanLegend?: boolean;
 }
