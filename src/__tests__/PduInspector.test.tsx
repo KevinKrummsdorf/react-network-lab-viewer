@@ -67,7 +67,7 @@ describe('PduInspector Component Unit Tests', () => {
     expect(screen.getByTestId('pdu-notes')).toHaveTextContent('Standard legitimate traffic initiation.');
   });
 
-  it('asserts missing layers fall back gracefully without rendering empty shells', () => {
+  it('asserts populated layers display their headers, while empty layers render with proper fallback placeholders', () => {
     // 1. Only Layer 2 present
     const onlyL2: PduDetails = {
       layer2: {
@@ -78,9 +78,16 @@ describe('PduInspector Component Unit Tests', () => {
     };
 
     const { unmount: unmountL2 } = render(<PduInspector pdu={onlyL2} />);
-    expect(screen.getByTestId('pdu-tier-layer2')).toBeInTheDocument();
-    expect(screen.queryByTestId('pdu-tier-layer3')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('pdu-tier-layer4')).not.toBeInTheDocument();
+    // Populated Layer 2
+    expect(screen.getByTestId('pdu-tier-layer2')).toHaveAttribute('data-layer-state', 'populated');
+    expect(screen.getByTestId('pdu-src-mac')).toHaveTextContent('00:50:79:11:22:33');
+    // Empty layers render with proper fallback placeholders
+    expect(screen.getByTestId('pdu-tier-layer3')).toHaveAttribute('data-layer-state', 'empty');
+    expect(screen.getByTestId('pdu-tier-layer3')).toHaveTextContent(/Not Present|Transparent/i);
+    expect(screen.getByTestId('pdu-tier-layer4')).toHaveAttribute('data-layer-state', 'empty');
+    expect(screen.getByTestId('pdu-tier-layer4')).toHaveTextContent(/Not Present|Transparent/i);
+    expect(screen.getByTestId('pdu-tier-layer7')).toHaveAttribute('data-layer-state', 'empty');
+    expect(screen.getByTestId('pdu-tier-layer7')).toHaveTextContent(/No payload dissection/i);
     expect(screen.queryByTestId('pdu-tier-notes')).not.toBeInTheDocument();
     unmountL2();
 
@@ -94,9 +101,10 @@ describe('PduInspector Component Unit Tests', () => {
     };
 
     const { unmount: unmountL3 } = render(<PduInspector pdu={onlyL3} />);
-    expect(screen.getByTestId('pdu-tier-layer3')).toBeInTheDocument();
-    expect(screen.queryByTestId('pdu-tier-layer2')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('pdu-tier-layer4')).not.toBeInTheDocument();
+    expect(screen.getByTestId('pdu-tier-layer3')).toHaveAttribute('data-layer-state', 'populated');
+    expect(screen.getByTestId('pdu-src-ip')).toHaveTextContent('10.1.1.1');
+    expect(screen.getByTestId('pdu-tier-layer2')).toHaveAttribute('data-layer-state', 'empty');
+    expect(screen.getByTestId('pdu-tier-layer4')).toHaveAttribute('data-layer-state', 'empty');
     unmountL3();
 
     // 3. Only Layer 4 present
@@ -109,17 +117,121 @@ describe('PduInspector Component Unit Tests', () => {
     };
 
     const { unmount: unmountL4 } = render(<PduInspector pdu={onlyL4} />);
-    expect(screen.getByTestId('pdu-tier-layer4')).toBeInTheDocument();
-    expect(screen.queryByTestId('pdu-tier-layer2')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('pdu-tier-layer3')).not.toBeInTheDocument();
+    expect(screen.getByTestId('pdu-tier-layer4')).toHaveAttribute('data-layer-state', 'populated');
+    expect(screen.getByTestId('pdu-src-port')).toHaveTextContent('53');
+    expect(screen.getByTestId('pdu-tier-layer2')).toHaveAttribute('data-layer-state', 'empty');
+    expect(screen.getByTestId('pdu-tier-layer3')).toHaveAttribute('data-layer-state', 'empty');
     unmountL4();
 
     // 4. Empty PDU without step or frame
     render(<PduInspector />);
     expect(screen.getByTestId('pdu-empty-state')).toBeInTheDocument();
     expect(screen.queryByTestId('pdu-tier-layer2')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('pdu-tier-layer3')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('pdu-tier-layer4')).not.toBeInTheDocument();
+  });
+
+  it('asserts switching between OSI and TCP/IP modes updates the number and titles of rendered layer cards', () => {
+    render(<PduInspector pdu={fullPdu} />);
+
+    // Default: OSI 7-Layer Model
+    expect(screen.getByTestId('pdu-model-osi')).toHaveClass('active');
+    expect(screen.getByTestId('pdu-tier-layer7')).toHaveTextContent(/Layer 7: Application/);
+    expect(screen.getByTestId('pdu-tier-layer6')).toHaveTextContent(/Layer 6: Presentation/);
+    expect(screen.getByTestId('pdu-tier-layer5')).toHaveTextContent(/Layer 5: Session/);
+    expect(screen.getByTestId('pdu-tier-layer4')).toHaveTextContent(/Layer 4: Transport/);
+    expect(screen.getByTestId('pdu-tier-layer3')).toHaveTextContent(/Layer 3: Network/);
+    expect(screen.getByTestId('pdu-tier-layer2')).toHaveTextContent(/Layer 2: Data Link|Ethernet II/);
+    expect(screen.getByTestId('pdu-tier-layer1')).toHaveTextContent(/Layer 1: Physical|Frame/);
+
+    // Switch to TCP/IP 4-Layer Model
+    const tcpipBtn = screen.getByTestId('pdu-model-tcpip');
+    fireEvent.click(tcpipBtn);
+    expect(tcpipBtn).toHaveClass('active');
+    expect(screen.getByTestId('pdu-model-osi')).not.toHaveClass('active');
+
+    // 4 TCP/IP Layers rendered
+    expect(screen.getByTestId('pdu-tier-tcpip-application')).toHaveTextContent(/Application Layer/);
+    expect(screen.getByTestId('pdu-tier-tcpip-transport')).toHaveTextContent(/Transport Layer/);
+    expect(screen.getByTestId('pdu-tier-tcpip-internet')).toHaveTextContent(/Internet Layer/);
+    expect(screen.getByTestId('pdu-tier-tcpip-network-access')).toHaveTextContent(/Network Access Layer/);
+
+    // OSI-specific tiers no longer rendered
+    expect(screen.queryByTestId('pdu-tier-layer7')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('pdu-tier-layer6')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('pdu-tier-layer5')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('pdu-tier-layer1')).not.toBeInTheDocument();
+
+    // Switch back to OSI Model
+    fireEvent.click(screen.getByTestId('pdu-model-osi'));
+    expect(screen.getByTestId('pdu-tier-layer7')).toBeInTheDocument();
+    expect(screen.queryByTestId('pdu-tier-tcpip-application')).not.toBeInTheDocument();
+  });
+
+  it('asserts TCP/IP view consolidates L5-L7 and L1-L2 without crashing or dropping fields', () => {
+    const fullStackPdu: PduDetails = {
+      layer1: {
+        interfacePath: 'Gi0/0/1 -> Eth0',
+        physicalStandard: '1000BASE-T',
+        frameLengthBytes: 516,
+        encapsulationType: 'Ethernet II'
+      },
+      layer2: {
+        srcMac: '00:0C:CF:10:00:01',
+        dstMac: '00:50:79:FE:DC:BA',
+        etherType: 'IPv4',
+        vlanId: 10
+      },
+      layer3: {
+        srcIp: '192.168.10.1',
+        dstIp: '192.168.10.2',
+        protocol: 'UDP',
+        ttl: 64
+      },
+      layer4: {
+        srcPort: 54112,
+        dstPort: 1812,
+        payloadSummary: 'RADIUS Access-Request'
+      },
+      layer7: {
+        protocol: 'RADIUS',
+        summary: 'Access-Request (Attribute 1 = "Alice-Workstation")',
+        fields: {
+          'User-Name': 'Alice-Workstation',
+          'NAS-IP-Address': '192.168.10.1'
+        }
+      },
+      notes: 'RFC 2865 RADIUS packet.'
+    };
+
+    render(<PduInspector pdu={fullStackPdu} initialModel="tcpip" />);
+
+    // TCP/IP Application consolidates L7 application and presentation/session data
+    expect(screen.getByTestId('pdu-tier-tcpip-application')).toBeInTheDocument();
+    expect(screen.getByTestId('pdu-l7-protocol')).toHaveTextContent('RADIUS');
+    expect(screen.getByTestId('pdu-l7-summary')).toHaveTextContent('Alice-Workstation');
+    expect(screen.getByText('Alice-Workstation')).toBeInTheDocument();
+    expect(screen.getByText('NAS-IP-Address:')).toBeInTheDocument();
+
+    // TCP/IP Transport has ports
+    expect(screen.getByTestId('pdu-tier-tcpip-transport')).toBeInTheDocument();
+    expect(screen.getByTestId('pdu-src-port')).toHaveTextContent('54112');
+    expect(screen.getByTestId('pdu-dst-port')).toHaveTextContent('1812');
+
+    // TCP/IP Internet has IPs
+    expect(screen.getByTestId('pdu-tier-tcpip-internet')).toBeInTheDocument();
+    expect(screen.getByTestId('pdu-src-ip')).toHaveTextContent('192.168.10.1');
+    expect(screen.getByTestId('pdu-dst-ip')).toHaveTextContent('192.168.10.2');
+    expect(screen.getByTestId('pdu-protocol')).toHaveTextContent('UDP');
+
+    // TCP/IP Network Access consolidates L2 MACs and L1 Physical specs
+    expect(screen.getByTestId('pdu-tier-tcpip-network-access')).toBeInTheDocument();
+    expect(screen.getByTestId('pdu-src-mac')).toHaveTextContent('00:0C:CF:10:00:01');
+    expect(screen.getByTestId('pdu-dst-mac')).toHaveTextContent('00:50:79:FE:DC:BA');
+    expect(screen.getByTestId('pdu-vlan-id')).toHaveTextContent('VLAN ID: 10');
+    expect(screen.getByText('1000BASE-T')).toBeInTheDocument();
+    expect(screen.getByText('Gi0/0/1 -> Eth0')).toBeInTheDocument();
+
+    // Notes preserved
+    expect(screen.getByTestId('pdu-notes')).toHaveTextContent('RFC 2865 RADIUS packet.');
   });
 
   it('flags security-violated fields (e.g. Rogue MAC or spoofed frame) with distinct badge', () => {
@@ -159,6 +271,43 @@ describe('PduInspector Component Unit Tests', () => {
     // Click to expand again
     fireEvent.click(l2HeaderBtn);
     expect(screen.getByTestId('pdu-layer2-body')).toBeInTheDocument();
+  });
+
+  it('asserts all layer boxes contain a collapse/expand chevron in both OSI and TCP/IP views', () => {
+    const { container } = render(<PduInspector pdu={fullPdu} />);
+
+    // In OSI mode (L7, L6, L5, L4, L3, L2, L1 + Notes = 8 sections)
+    const osiSections = container.querySelectorAll('.rnlv-pdu-tier');
+    expect(osiSections.length).toBe(8);
+
+    osiSections.forEach((section) => {
+      const btn = section.querySelector('.rnlv-pdu-tier-header');
+      expect(btn).toBeInTheDocument();
+      const chevron = section.querySelector('.rnlv-pdu-chevron');
+      expect(chevron).toBeInTheDocument();
+    });
+
+    // Test collapsing an empty/abstract tier (L6)
+    const l6HeaderBtn = screen.getByRole('button', { name: /Layer 6: Presentation/ });
+    expect(screen.getByTestId('pdu-layer6-empty-body')).toBeInTheDocument();
+    fireEvent.click(l6HeaderBtn);
+    expect(screen.queryByTestId('pdu-layer6-empty-body')).not.toBeInTheDocument();
+    fireEvent.click(l6HeaderBtn);
+    expect(screen.getByTestId('pdu-layer6-empty-body')).toBeInTheDocument();
+
+    // Switch to TCP/IP mode (App, Transport, Internet, Link + Notes = 5 sections)
+    const tcpipBtn = screen.getByTestId('pdu-model-tcpip');
+    fireEvent.click(tcpipBtn);
+
+    const tcpipSections = container.querySelectorAll('.rnlv-pdu-tier');
+    expect(tcpipSections.length).toBe(5);
+
+    tcpipSections.forEach((section) => {
+      const btn = section.querySelector('.rnlv-pdu-tier-header');
+      expect(btn).toBeInTheDocument();
+      const chevron = section.querySelector('.rnlv-pdu-chevron');
+      expect(chevron).toBeInTheDocument();
+    });
   });
 
   it('synthesizes realistic protocol defaults when a simulation step omits explicit PDU', () => {

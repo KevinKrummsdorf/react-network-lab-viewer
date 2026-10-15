@@ -267,6 +267,12 @@ export const campusScenario: LabScenarioData = {
           result: 'delivered',
           explanation: 'Ohne Port-Security akzeptiert der Switch den Frame. Der Angreifer infiltriert das Subnetz.',
           pdu: {
+            layer1: {
+              interfacePath: 'Fa0/2 -> Fa0/1',
+              physicalStandard: '100BASE-TX',
+              frameLengthBytes: 64,
+              encapsulationType: 'Ethernet II'
+            },
             layer2: {
               srcMac: '00:50:79:AA:BB:CC (Rogue MAC!)',
               dstMac: '00:0C:CF:88:11:01',
@@ -283,6 +289,15 @@ export const campusScenario: LabScenarioData = {
               dstPort: 80,
               flags: ['SYN'],
               payloadSummary: 'HTTP Connection Request (SYN segment)'
+            },
+            layer7: {
+              protocol: 'HTTP',
+              summary: 'HTTP Connection Request (SYN segment)',
+              fields: {
+                'Method': 'GET',
+                'Host': '10.0.0.1',
+                'User-Agent': 'Mozilla/5.0 (Rogue-Laptop)'
+              }
             },
             notes: 'Ohne Port-Security akzeptiert der Switch den Frame. Der Angreifer infiltriert das Subnetz.'
           },
@@ -414,6 +429,12 @@ export const campusScenario: LabScenarioData = {
             message: '%PM-4-ERR_DISABLE: psecure-violation error detected on Fa0/1, putting Fa0/1 in err-disable state'
           },
           pdu: {
+            layer1: {
+              interfacePath: 'Fa0/2 -> Fa0/1',
+              physicalStandard: '100BASE-TX',
+              frameLengthBytes: 64,
+              encapsulationType: 'Ethernet II'
+            },
             layer2: {
               srcMac: '00:50:79:AA:BB:CC (Rogue MAC!)',
               dstMac: '00:0C:CF:88:11:01',
@@ -430,6 +451,15 @@ export const campusScenario: LabScenarioData = {
               dstPort: 80,
               flags: ['SYN'],
               payloadSummary: 'HTTP Connection Request (SYN segment)'
+            },
+            layer7: {
+              protocol: 'HTTP',
+              summary: 'HTTP Connection Request (SYN segment)',
+              fields: {
+                'Method': 'GET',
+                'Host': '10.0.0.1',
+                'User-Agent': 'Mozilla/5.0 (Rogue-Laptop)'
+              }
             },
             notes: 'Port-Security greift: Switch droppt den Frame und schaltet Fa0/1 sofort ab.'
           },
@@ -482,6 +512,12 @@ export const campusScenario: LabScenarioData = {
           result: 'delivered',
           explanation: 'Core Gateway queries FreeRADIUS server for 802.1X authorization policy.',
           pdu: {
+            layer1: {
+              interfacePath: 'Gi0/0/1 -> Eth0',
+              physicalStandard: '1000BASE-T',
+              frameLengthBytes: 516,
+              encapsulationType: 'Ethernet II'
+            },
             layer2: {
               srcMac: '00:0C:CF:10:00:01',
               dstMac: '00:50:79:FE:DC:BA',
@@ -497,6 +533,16 @@ export const campusScenario: LabScenarioData = {
               srcPort: 54112,
               dstPort: 1812,
               payloadSummary: 'RADIUS Access-Request (Attribute 1 = "Alice-Workstation")'
+            },
+            layer7: {
+              protocol: 'RADIUS',
+              summary: 'Access-Request (Attribute 1 = "Alice-Workstation")',
+              fields: {
+                'Code': '1 (Access-Request)',
+                'Identifier': 42,
+                'User-Name': 'Alice-Workstation',
+                'NAS-IP-Address': '192.168.10.1'
+              }
             },
             notes: 'RFC 2865 Remote Authentication Dial In User Service (RADIUS)'
           }
@@ -556,6 +602,12 @@ export const campusScenario: LabScenarioData = {
         message: '%PM-4-ERR_DISABLE: psecure-violation error detected on Fa0/1, putting Fa0/1 in err-disable state'
       },
       pdu: {
+        layer1: {
+          interfacePath: 'Fa0/2 -> Fa0/1',
+          physicalStandard: '100BASE-TX',
+          frameLengthBytes: 64,
+          encapsulationType: 'Ethernet II'
+        },
         layer2: {
           srcMac: '00:50:79:AA:BB:CC (Rogue MAC!)',
           dstMac: '00:0C:CF:88:11:01',
@@ -572,6 +624,15 @@ export const campusScenario: LabScenarioData = {
           dstPort: 80,
           flags: ['SYN'],
           payloadSummary: 'HTTP Connection Request (SYN segment)'
+        },
+        layer7: {
+          protocol: 'HTTP',
+          summary: 'HTTP Connection Request (SYN segment)',
+          fields: {
+            'Method': 'GET',
+            'Host': '10.0.0.1',
+            'User-Agent': 'Mozilla/5.0 (Rogue-Laptop)'
+          }
         },
         notes: 'Port-Security greift: Switch droppt den Frame und schaltet Fa0/1 sofort ab.'
       },
@@ -624,6 +685,12 @@ export const campusScenario: LabScenarioData = {
       result: 'delivered',
       explanation: 'Core Gateway queries FreeRADIUS server for 802.1X authorization policy.',
       pdu: {
+        layer1: {
+          interfacePath: 'Gi0/0/1 -> Eth0',
+          physicalStandard: '1000BASE-T',
+          frameLengthBytes: 516,
+          encapsulationType: 'Ethernet II'
+        },
         layer2: {
           srcMac: '00:0C:CF:10:00:01',
           dstMac: '00:50:79:FE:DC:BA',
@@ -639,6 +706,16 @@ export const campusScenario: LabScenarioData = {
           srcPort: 54112,
           dstPort: 1812,
           payloadSummary: 'RADIUS Access-Request (Attribute 1 = "Alice-Workstation")'
+        },
+        layer7: {
+          protocol: 'RADIUS',
+          summary: 'Access-Request (Attribute 1 = "Alice-Workstation")',
+          fields: {
+            'Code': '1 (Access-Request)',
+            'Identifier': 42,
+            'User-Name': 'Alice-Workstation',
+            'NAS-IP-Address': '192.168.10.1'
+          }
         },
         notes: 'RFC 2865 Remote Authentication Dial In User Service (RADIUS)'
       }

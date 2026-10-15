@@ -103,7 +103,7 @@ export const DeviceInspector: React.FC<DeviceInspectorProps> = ({
 
   return (
     <aside
-      className="rnlv-inspector-pane"
+      className="rnlv-inspector-pane w-full lg:w-[420px] xl:w-[480px] shrink-0"
       data-testid="device-inspector"
       style={width ? { width: `${width}px` } : undefined}
     >

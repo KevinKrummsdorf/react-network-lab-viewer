@@ -100,9 +100,17 @@ export function synthesizePdu(
   const title = (step.title || '').toLowerCase();
   const explanation = (step.explanation || '').toLowerCase();
 
+  const defaultLayer1 = {
+    interfacePath: `${activeLink?.sourcePort || step.source} ➔ ${activeLink?.targetPort || step.target}`,
+    physicalStandard: activeLink?.standard || (activeLink?.cableType ? activeLink.cableType.toUpperCase() : '100BASE-TX (FastEthernet)'),
+    frameLengthBytes: 64,
+    encapsulationType: isTrunk ? 'Ethernet II (IEEE 802.1Q tagged)' : 'Ethernet II'
+  };
+
   // 1. ARP Protocol (Broadcast probe / announcement)
   if (label.includes('arp') || title.includes('arp')) {
     return {
+      layer1: defaultLayer1,
       layer2: {
         srcMac,
         dstMac: 'FF:FF:FF:FF:FF:FF',
@@ -121,6 +129,10 @@ export function synthesizePdu(
   // 2. DHCP / BOOTP Protocol
   if (label.includes('dhcp') || title.includes('dhcp') || label.includes('bootp')) {
     return {
+      layer1: {
+        ...defaultLayer1,
+        frameLengthBytes: 342
+      },
       layer2: {
         srcMac,
         dstMac: 'FF:FF:FF:FF:FF:FF',
@@ -138,6 +150,16 @@ export function synthesizePdu(
         dstPort: 67,
         payloadSummary: 'DHCP Discover (Option 53 = Discover)'
       },
+      layer7: {
+        protocol: 'DHCP',
+        summary: 'DHCP Discover (Option 53 = Discover)',
+        fields: {
+          'Message Type': 'Boot Request (1)',
+          'Hardware Type': 'Ethernet (0x01)',
+          'Client IP': '0.0.0.0',
+          'Transaction ID': '0x3903f326'
+        }
+      },
       notes: 'Bootstrap Protocol (BOOTP) / Dynamic Host Configuration Protocol'
     };
   }
@@ -145,11 +167,16 @@ export function synthesizePdu(
   // 3. 802.1X / EAPoL (Extensible Authentication Protocol over LAN)
   if (label.includes('802.1x') || label.includes('eap') || title.includes('802.1x') || title.includes('eapol')) {
     return {
+      layer1: defaultLayer1,
       layer2: {
         srcMac,
         dstMac: '01:80:C2:00:00:03', // PAE Group Address
         etherType: isTrunk ? '802.1Q' : 'EAPOL',
         ...(resolvedVlanId !== undefined ? { vlanId: resolvedVlanId } : {})
+      },
+      layer7: {
+        protocol: 'EAPOL',
+        summary: 'IEEE 802.1X EAPOL-Start / Identity'
       },
       notes: 'IEEE 802.1X EAPOL-Start / EAP-Response Identity Frame'
     };
@@ -159,6 +186,11 @@ export function synthesizePdu(
   if (isTrunk || label.includes('802.1q') || label.includes('trunk') || title.includes('trunk') || title.includes('802.1q')) {
     const vlanNum = resolvedVlanId ?? 10;
     return {
+      layer1: {
+        ...defaultLayer1,
+        frameLengthBytes: 1518,
+        encapsulationType: 'Ethernet II (IEEE 802.1Q tagged)'
+      },
       layer2: {
         srcMac,
         dstMac: tgtMac,
@@ -178,6 +210,7 @@ export function synthesizePdu(
   // 5. TCP / HTTP Traffic
   if (label.includes('tcp') || label.includes('http') || label.includes('syn') || title.includes('tcp') || title.includes('http')) {
     return {
+      layer1: defaultLayer1,
       layer2: {
         srcMac,
         dstMac: tgtMac,
@@ -196,6 +229,15 @@ export function synthesizePdu(
         flags: ['SYN'],
         payloadSummary: 'HTTP Connection Request (Flags: [SYN], Window Size: 65535)'
       },
+      layer7: {
+        protocol: 'HTTP',
+        summary: 'HTTP Connection Request (SYN segment)',
+        fields: {
+          'Method': 'GET',
+          'Host': tgtIp,
+          'User-Agent': 'Mozilla/5.0'
+        }
+      },
       notes: 'Transmission Control Protocol (TCP 3-Way Handshake SYN segment)'
     };
   }
@@ -203,6 +245,7 @@ export function synthesizePdu(
   // 6. Security Violation or Dropped Frame
   if (step.result === 'dropped' || title.includes('violation') || explanation.includes('violation')) {
     return {
+      layer1: defaultLayer1,
       layer2: {
         srcMac,
         dstMac: tgtMac,
@@ -225,6 +268,7 @@ export function synthesizePdu(
 
   // 7. Generic IPv4 / ICMP Echo Default
   return {
+    layer1: defaultLayer1,
     layer2: {
       srcMac,
       dstMac: tgtMac,

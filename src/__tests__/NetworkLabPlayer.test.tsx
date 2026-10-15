@@ -134,38 +134,18 @@ describe('NetworkLabPlayer Component Integration', () => {
     expect(fullscreenBtn).toHaveTextContent('Fullscreen');
   });
 
-  it('switches between English and German via flag dropdown', () => {
-    const onLanguageChange = vi.fn();
-    render(<NetworkLabPlayer scenario={scenarioObj} onLanguageChange={onLanguageChange} />);
+  it('renders UI consistently in English and omits language dropdown selector', () => {
+    render(<NetworkLabPlayer scenario={scenarioObj} />);
 
-    // Default English
+    // English labels
     expect(screen.getByTestId('play-step-btn')).toHaveTextContent('Start Simulation');
     expect(screen.getByTestId('fullscreen-btn')).toHaveTextContent('Fullscreen');
     expect(screen.getByTestId('reset-btn')).toHaveTextContent('Reset');
-    expect(screen.getByTestId('language-dropdown-btn')).toHaveTextContent('EN');
+    expect(screen.getByTestId('device-inspector')).toHaveTextContent('Device CLI Inspector');
 
-    // Open language dropdown
-    const langBtn = screen.getByTestId('language-dropdown-btn');
-    fireEvent.click(langBtn);
-
-    expect(screen.getByTestId('language-menu')).toBeInTheDocument();
-    expect(screen.getByTestId('lang-option-de')).toHaveTextContent('Deutsch');
-
-    // Select German
-    fireEvent.click(screen.getByTestId('lang-option-de'));
-
-    expect(onLanguageChange).toHaveBeenCalledWith('de');
-    expect(screen.getByTestId('language-dropdown-btn')).toHaveTextContent('DE');
-    expect(screen.getByTestId('play-step-btn')).toHaveTextContent('Simulation starten');
-    expect(screen.getByTestId('fullscreen-btn')).toHaveTextContent('Vollbild');
-    expect(screen.getByTestId('reset-btn')).toHaveTextContent('Zurücksetzen');
-    expect(screen.getByTestId('device-inspector')).toHaveTextContent('Geräte-CLI-Inspektor');
-
-    // Switch back to English
-    fireEvent.click(langBtn);
-    fireEvent.click(screen.getByTestId('lang-option-en'));
-    expect(screen.getByTestId('language-dropdown-btn')).toHaveTextContent('EN');
-    expect(screen.getByTestId('play-step-btn')).toHaveTextContent('Start Simulation');
+    // Language selector dropdown is removed from UI
+    expect(screen.queryByTestId('language-dropdown-btn')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('language-selector')).not.toBeInTheDocument();
   });
 
   it('allows the user to interactively drag the resizer to adjust inspector width', () => {

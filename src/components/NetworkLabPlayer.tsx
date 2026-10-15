@@ -89,7 +89,7 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
       if (!isResizingRef.current) return;
       // Moving left increases inspector width; moving right decreases it
       const deltaX = startXRef.current - e.clientX;
-      const newWidth = Math.max(300, Math.min(850, startWidthRef.current + deltaX));
+      const newWidth = Math.max(300, Math.min(650, startWidthRef.current + deltaX));
       setInspectorWidth(newWidth);
     };
 
@@ -404,7 +404,7 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
   return (
     <div
       ref={rootRef}
-      className={`rnlv-root ${className} ${isFullscreen ? 'rnlv-fullscreen' : ''}`}
+      className={`rnlv-root max-w-[1600px] xl:max-w-[1800px] 2xl:max-w-[2000px] mx-auto w-full ${className} ${isFullscreen ? 'rnlv-fullscreen' : ''}`}
       data-theme={theme}
       data-testid="rnlv-root"
       data-fullscreen={isFullscreen ? 'true' : 'false'}
@@ -471,7 +471,7 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
           aria-orientation="vertical"
           aria-valuenow={inspectorWidth}
           aria-valuemin={300}
-          aria-valuemax={850}
+          aria-valuemax={650}
         />
 
         <DeviceInspector

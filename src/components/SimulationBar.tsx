@@ -1,7 +1,6 @@
 import React from 'react';
 import { SimulationStep, ScenarioVariant, SimulationVariantMode } from '../types';
 import { Play, RotateCcw, Download, ChevronRight, Activity, Maximize2, Minimize2, Plus, Minus } from 'lucide-react';
-import { LanguageSelector } from './LanguageSelector';
 import { SupportedLanguage, translations } from '../i18n/translations';
 
 interface SimulationBarProps {
@@ -40,7 +39,6 @@ export const SimulationBar: React.FC<SimulationBarProps> = ({
   isFullscreen = false,
   onToggleFullscreen,
   language = 'en',
-  onLanguageChange,
   onStepNext,
   onReset,
   zoom,
@@ -110,13 +108,6 @@ export const SimulationBar: React.FC<SimulationBarProps> = ({
                 </span>
               )}
             </div>
-          )}
-
-          {onLanguageChange && (
-            <LanguageSelector
-              currentLanguage={language}
-              onLanguageChange={onLanguageChange}
-            />
           )}
 
           {onSpeedChange && (

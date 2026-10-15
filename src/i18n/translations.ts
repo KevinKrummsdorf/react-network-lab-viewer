@@ -41,6 +41,20 @@ export interface TranslationDictionary {
   untagged: string;
   accessPort: string;
   trunkPort: string;
+  osiModel: string;
+  tcpipModel: string;
+  layer7Application: string;
+  layer6Presentation: string;
+  layer5Session: string;
+  layer1Physical: string;
+  tcpipApplication: string;
+  tcpipTransport: string;
+  tcpipInternet: string;
+  tcpipNetworkAccess: string;
+  notPresentOrTransparent: string;
+  passThroughEncapsulation: string;
+  noneUnencrypted: string;
+  noPayloadDissection: string;
 }
 
 export const translations: Record<SupportedLanguage, TranslationDictionary> = {
@@ -84,7 +98,21 @@ export const translations: Record<SupportedLanguage, TranslationDictionary> = {
     tagged8021q: '802.1Q Tagged',
     untagged: 'Untagged',
     accessPort: 'Access Port',
-    trunkPort: '802.1Q Trunk'
+    trunkPort: '802.1Q Trunk',
+    osiModel: 'OSI Model (7 Layers)',
+    tcpipModel: 'TCP/IP Model (4 Layers)',
+    layer7Application: 'Layer 7: Application',
+    layer6Presentation: 'Layer 6: Presentation',
+    layer5Session: 'Layer 5: Session',
+    layer1Physical: 'Layer 1: Physical',
+    tcpipApplication: 'Application Layer',
+    tcpipTransport: 'Transport Layer',
+    tcpipInternet: 'Internet Layer',
+    tcpipNetworkAccess: 'Network Access Layer',
+    notPresentOrTransparent: 'Not Present / Transparent',
+    passThroughEncapsulation: 'Pass-through / End-to-End Encapsulation',
+    noneUnencrypted: 'None / Unencrypted',
+    noPayloadDissection: 'No payload dissection'
   },
   de: {
     downloadPkt: '.PKT Herunterladen',
@@ -126,6 +154,20 @@ export const translations: Record<SupportedLanguage, TranslationDictionary> = {
     tagged8021q: '802.1Q Getaggt',
     untagged: 'Ungetaggt',
     accessPort: 'Access-Port',
-    trunkPort: '802.1Q-Trunk'
+    trunkPort: '802.1Q-Trunk',
+    osiModel: 'OSI-Modell (7 Schichten)',
+    tcpipModel: 'TCP/IP-Modell (4 Schichten)',
+    layer7Application: 'Layer 7: Anwendung (Application)',
+    layer6Presentation: 'Layer 6: Darstellung (Presentation)',
+    layer5Session: 'Layer 5: Sitzung (Session)',
+    layer1Physical: 'Layer 1: Bitübertragung (Physical)',
+    tcpipApplication: 'Anwendungsschicht (Application)',
+    tcpipTransport: 'Transportschicht (Transport)',
+    tcpipInternet: 'Internetschicht (Internet)',
+    tcpipNetworkAccess: 'Netzzugangsschicht (Network Access)',
+    notPresentOrTransparent: 'Nicht vorhanden / Transparent',
+    passThroughEncapsulation: 'Durchleitung / End-to-End-Kapselung',
+    noneUnencrypted: 'Keine / Unverschlüsselt',
+    noPayloadDissection: 'Keine Nutzdaten-Dissektion'
   }
 };

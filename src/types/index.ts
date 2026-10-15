@@ -104,10 +104,25 @@ export interface Layer4Header {
   payloadSummary?: string;
 }
 
+export type ReferenceModelType = 'osi' | 'tcpip';
+
+export interface Layer7ApplicationData {
+  protocol: 'HTTP' | 'DNS' | 'DHCP' | 'RADIUS' | 'SSH' | 'BGP' | 'TLS' | string;
+  summary?: string;
+  fields?: Record<string, string | number | boolean>;
+}
+
 export interface PduDetails {
+  layer1?: {
+    interfacePath: string;
+    physicalStandard: string;
+    frameLengthBytes?: number;
+    encapsulationType?: string;
+  };
   layer2?: Layer2Header;
   layer3?: Layer3Header;
   layer4?: Layer4Header;
+  layer7?: Layer7ApplicationData;
   notes?: string;
 }
 

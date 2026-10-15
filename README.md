@@ -11,9 +11,10 @@
 
 ## 🚀 Motivation & Architecture
 
-Modern networking education and documentation frequently rely on static diagrams, disjointed screenshots, or heavyweight proprietary desktop clients like Cisco Packet Tracer. 
+Modern networking education and documentation frequently rely on static diagrams, disjointed screenshots, or heavyweight proprietary desktop clients like Cisco Packet Tracer.
 
 `react-network-lab-viewer` bridges that gap by providing an **embeddable, zero-runtime-dependency web player** that:
+
 - Visualizes interactive network topologies directly in any React application or documentation site.
 - Implements **authentic vector Cisco network hardware glyphs** (Routers, Switches, Multilayer Switches, Servers, PCs, Firewalls).
 - Accurately renders physical and logical transmission media (Fiber, Copper Straight-Through, Copper Crossover, Serial WAN, Console) with Port and Standard Badges.
@@ -25,6 +26,7 @@ Modern networking education and documentation frequently rely on static diagrams
 ## 🎨 Cisco Icon & Cable Type / Standard Matrix
 
 ### Authentic Hardware Glyphs
+
 All devices are crafted using authentic, scalable Cisco vector specifications in [src/components/icons/cisco/](file:///c:/Users/kevin/Desktop/projects/react-network-lab-viewer/src/components/icons/cisco/):
 
 | Device Type | Authentic Glyph Specification | Visual Details |
@@ -37,12 +39,13 @@ All devices are crafted using authentic, scalable Cisco vector specifications in
 | `firewall` | Cisco PIX / ASA Firewall | Slanted 3D brick wall protection glyph with flame shield badge |
 
 ### Transmission Media & Link Standards
+
 Cables are dynamically drawn as SVG vectors with bidirectional link status LEDs (Green `up`, Amber `negotiating`, Red `down`, Blinking Red `err-disabled`):
 
 | `cableType` | Stroke Appearance | Port & Speed Standards Supported |
 | :--- | :--- | :--- |
 | `copper-straight` | Solid Cyan / Blue line (`#38bdf8`) | `10BASE-T`, `100BASE-TX`, `1000BASE-T`, `10GBASE-T` |
-| `copper-crossover`| Dashed Purple line (`#a855f7`) | `100BASE-TX`, `1000BASE-T` |
+| `copper-crossover` | Dashed Purple line (`#a855f7`) | `100BASE-TX`, `1000BASE-T` |
 | `fiber` | Solid Orange line (`#f97316`) | `1000BASE-SX`, `1000BASE-LX`, `10GBASE-SR` |
 | `serial` | Bold Red WAN stroke (`#ef4444`) | `Serial-V35`, EIA/TIA-232, X.21 |
 | `console` | Dotted Teal line (`#06b6d4`) | RJ45-to-DB9 / USB-to-RJ45 Rollover |
@@ -61,6 +64,7 @@ yarn add react-network-lab-viewer
 ```
 
 Make sure to import the scoped CSS bundle in your application entrypoint:
+
 ```tsx
 import 'react-network-lab-viewer/style.css';
 ```
@@ -221,6 +225,7 @@ const scenario: LabScenarioData = {
 ## 🖥️ Interactive Troubleshooting Terminal & Inspector
 
 The player includes an authentic multi-tab terminal inspector:
+
 - **Running-Config**: Static Cisco IOS configuration blocks.
 - **Operational State (CLI)**: Interactive Cisco `show` commands with quick-switching pills, active hostnames (`Switch# show ...`), and syntax highlighting for status transitions (`err-disabled`, `connected`, `STICKY`).
 - **Syslog Console**: Accumulated real-time syslog stream buffer with event counters and severity color codes.
@@ -231,6 +236,7 @@ The player includes an authentic multi-tab terminal inspector:
 ## 🔍 Interactive Topology Canvas (Zoom & Pan Architecture)
 
 The topology canvas provides fluid CAD/Packet Tracer-style vector navigation:
+
 - **Non-Scaling Vector Strokes**: All SVG cables, LEDs, badge pill borders, and packet lines enforce `vectorEffect="non-scaling-stroke"` with clean vector square endpoints (`stroke-linecap: butt;`). Lines remain slender (2px / 2.5px) and razor-sharp across all zoom factors with zero stroke bloating or blurry rounded caps.
 - **Viewport-Independent Badge & Font Scaling**: Port badges ("Fa0/1", "Gi0/0/1") and link standard badges ("100BASE-TX", "1000BASE-SX", "Serial-V35") derive their scale inverted to the active zoom level (`transform: scale(1 / zoomFactor)` centered on the badge anchor). Badges never balloon or warp during high zoom, maintaining constant crisp readability.
 - **Dual Zoom Controls (Top Bar & Floating Canvas Toolbar)**:
@@ -258,7 +264,7 @@ The topology canvas provides fluid CAD/Packet Tracer-style vector navigation:
 | `devices` | `NetworkDevice[]` | **Yes** | Array of devices (`id`, `name`, `type`, `x`, `y`, `configs`, `initialState`) |
 | `devices[].initialState` | `DeviceCommandOutput[]` | No | Default operational CLI commands (`command`, `output`) before simulation starts |
 | `links` | `NetworkLink[]` | **Yes** | Array of links (`id`, `source`, `target`, `cableType`, `standard`, `status`) |
-| `steps` | `SimulationStep[]`| No | Step-by-step packet animation & violation sequence (fallback for single-track scenarios) |
+| `steps` | `SimulationStep[] | No | Step-by-step packet animation & violation sequence (fallback for single-track scenarios) |
 | `steps[].pdu` | `PduDetails` | No | Structured Layer 2, Layer 3, and Layer 4 protocol headers |
 | `steps[].deviceStates` | `DeviceStepState[]` | No | Dynamic operational state updates applied when this step is reached |
 | `vlans` | `VlanDefinition[]` | No | Array of VLAN domain definitions (`id`, `name`, `color`, `subnet`, `description`) |
@@ -276,6 +282,7 @@ The topology canvas provides fluid CAD/Packet Tracer-style vector navigation:
 ## 🏷️ Multi-VLAN Color-Coding & Visual 802.1Q Tagging
 
 Native VLAN domain visualization and IEEE 802.1Q frame tagging:
+
 1. **Access Ports & VLAN Accent Strokes**:
    - Access links and endpoints visually display their assigned VLAN color palette (e.g. `#38bdf8` for VLAN 10, `#34d399` for VLAN 20).
    - Port badges feature VLAN identification chips (`[V10]`, `[V20]`) and matching LED status rings.
@@ -296,6 +303,7 @@ Native VLAN domain visualization and IEEE 802.1Q frame tagging:
 ## ⚔️ vs. 🛡️ Attack-Mode vs. Defense-Mode (Interactive Scenario & Hardening Toggle)
 
 The simulation engine supports dual-scenario comparison branching:
+
 1. **Branch A: "vulnerable" / Attack**:
    - Baseline vulnerability exploited (e.g. CAM overflow / MAC spoofing, unauthenticated 802.1X, open access ports).
    - Attack traffic successfully breaches network boundaries and flows to core gateways.
@@ -308,7 +316,9 @@ The simulation engine supports dual-scenario comparison branching:
    - Backward-compatible: auto-hides when a scenario does not define multiple variants.
 
 ### Coordinate System
+
 Device coordinates (`x`, `y`) are specified as percentage values from `0` to `100`:
+
 - `x: 0` = Left edge, `x: 100` = Right edge
 - `y: 0` = Top edge, `y: 100` = Bottom edge
 
@@ -322,7 +332,7 @@ Spin up the development sandbox and live hot-module replacement rig using Docker
 docker compose up --build
 ```
 
-Then navigate to `http://localhost:5173` in your browser.
+Then navigate to `http://localhost:35173` in your browser.
 
 ---
 
@@ -345,4 +355,5 @@ npm run build
 ---
 
 ## 📄 License
-MIT © Kevin
+
+MIT © Kevin Krummsdorf
