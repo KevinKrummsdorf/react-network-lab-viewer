@@ -106,6 +106,31 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
   // Controlled or uncontrolled zoom & pan state
   const [internalZoom, setInternalZoom] = useState<number>(1.0);
   const [internalPan, setInternalPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [aspectRatio, setAspectRatio] = useState<number>(1.0);
+
+  useEffect(() => {
+    const updateAspectRatio = () => {
+      if (containerRef.current) {
+        const { clientWidth, clientHeight } = containerRef.current;
+        if (clientWidth > 0 && clientHeight > 0) {
+          setAspectRatio(clientWidth / clientHeight);
+        }
+      }
+    };
+    updateAspectRatio();
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+      ro = new ResizeObserver(updateAspectRatio);
+      ro.observe(containerRef.current);
+    }
+    window.addEventListener('resize', updateAspectRatio);
+    return () => {
+      if (ro) {
+        ro.disconnect();
+      }
+      window.removeEventListener('resize', updateAspectRatio);
+    };
+  }, []);
 
   const activeZoom = controlledZoom !== undefined ? controlledZoom : internalZoom;
   const activePan = controlledPan !== undefined ? controlledPan : internalPan;
@@ -676,6 +701,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                 activeVlanFilter={activeVlanFilter}
                 getVlanColor={getVlanColor}
                 activeZoom={activeZoom}
+                aspectRatio={aspectRatio}
               />
             );
           })}
@@ -720,6 +746,12 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
               const tooltipDst = stepPdu?.layer3?.dstIp || stepPdu?.layer2?.dstMac || activeStep.target;
               const pduTooltipText = `[PDU: ${tooltipSrc} -> ${tooltipDst}]`;
               const tooltipPillWidth = Math.max(72, pduTooltipText.length * 6.2 + 16);
+
+              const badgeZoomScale = 1 / Math.min(2.0, activeZoom);
+              const packetScale =
+                aspectRatio && aspectRatio !== 1
+                  ? `scale(${badgeZoomScale}, ${badgeZoomScale * aspectRatio})`
+                  : `scale(${badgeZoomScale})`;
 
               return (
                 <g
@@ -792,7 +824,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                     />
 
                     {/* Monospace label tag floating directly above envelope */}
-                    <g transform={`translate(0, -16) scale(${1 / activeZoom})`}>
+                    <g transform={`translate(0, -16) ${packetScale}`}>
                       <rect
                         x={-packetTextWidth / 2}
                         y={-8}
@@ -818,7 +850,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                       <g
                         data-testid="packet-8021q-tag-badge"
                         className="rnlv-packet-8021q-badge"
-                        transform={`translate(0, 16) scale(${1 / activeZoom})`}
+                        transform={`translate(0, 16) ${packetScale}`}
                       >
                         <rect
                           x={-36}
@@ -857,7 +889,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                       <g
                         data-testid="packet-untagged-badge"
                         className="rnlv-packet-untagged-badge"
-                        transform={`translate(0, 16) scale(${1 / activeZoom})`}
+                        transform={`translate(0, 16) ${packetScale}`}
                       >
                         <rect
                           x={-30}
@@ -895,7 +927,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                     {/* Micro-tooltip badge on hover: [PDU: <srcIp> -> <dstIp>] */}
                     {isPacketHovered && (
                       <g
-                        transform={`translate(0, -34) scale(${1 / activeZoom})`}
+                        transform={`translate(0, -34) ${packetScale}`}
                         className="rnlv-packet-micro-tooltip"
                         data-testid="pdu-micro-tooltip"
                       >
@@ -924,7 +956,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                   {/* Destination Arrival Marker (When packet reaches destination or finished) */}
                   {hasArrived && (
                     <g
-                      transform={`translate(${destPortX}, ${destPortY}) scale(${1 / activeZoom})`}
+                      transform={`translate(${destPortX}, ${destPortY}) ${packetScale}`}
                       className={`rnlv-dest-badge ${isDropped ? 'dropped' : 'delivered'}`}
                       data-testid="dest-arrival-marker"
                     >

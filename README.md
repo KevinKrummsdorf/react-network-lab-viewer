@@ -27,7 +27,7 @@ Modern networking education and documentation frequently rely on static diagrams
 
 ### Authentic Hardware Glyphs
 
-All devices are crafted using authentic, scalable Cisco vector specifications in [src/components/icons/cisco/](file:///c:/Users/kevin/Desktop/projects/react-network-lab-viewer/src/components/icons/cisco/):
+All devices are crafted using authentic, scalable Cisco vector specifications in [src/components/icons/cisco/](/react-network-lab-viewer/src/components/icons/cisco/):
 
 | Device Type | Authentic Glyph Specification | Visual Details |
 | :--- | :--- | :--- |
@@ -230,6 +230,9 @@ The player includes an authentic multi-tab terminal inspector:
 - **Operational State (CLI)**: Interactive Cisco `show` commands with quick-switching pills, active hostnames (`Switch# show ...`), and syntax highlighting for status transitions (`err-disabled`, `connected`, `STICKY`).
 - **Syslog Console**: Accumulated real-time syslog stream buffer with event counters and severity color codes.
 - **PDU Header Inspector**: Wireshark-inspired multi-tier accordion for inspecting Layer 2 (Ethernet II), Layer 3 (IPv4 / ARP), and Layer 4 (TCP / UDP / ICMP) protocol headers, complete with rogue MAC security violation alerts.
+- **Forwarding Tables (FIB / State Tables)**: Structured, filterable Cyber-Data-Grids for MAC Address Tables (VLAN, MAC, Type, Port, Age), IPv4 Routing Tables / FIB with protocol badges (`[C]`, `[S*]`, `[O]`, `[B]`), and ARP Cache (`REACHABLE`, `STALE`, `STATIC`).
+- **Visual Longest Prefix Match (LPM)**: Active evaluation of destination IPs and highlighted glowing indicators displaying hardware routing decisions during simulation steps.
+- **Libpcap (.pcap) Wireshark Exporter**: Native client-side Libpcap 2.4 binary synthesis (`Download Capture (.pcap)`) for opening trace streams directly in Wireshark.
 
 ---
 

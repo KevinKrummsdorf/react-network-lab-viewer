@@ -52,13 +52,13 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(externalPlaybackSpeed || 1);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [language, setLanguage] = useState<SupportedLanguage>(externalLanguage || 'en');
-  const [inspectorWidth, setInspectorWidth] = useState<number>(480);
+  const [inspectorWidth, setInspectorWidth] = useState<number>(580);
   const [inspectorTab, setInspectorTab] = useState<DeviceInspectorTab>('config');
   const [isResizing, setIsResizing] = useState<boolean>(false);
 
   const isResizingRef = useRef<boolean>(false);
   const startXRef = useRef<number>(0);
-  const startWidthRef = useRef<number>(480);
+  const startWidthRef = useRef<number>(580);
 
   // Sync external language if provided
   useEffect(() => {
@@ -89,7 +89,7 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
       if (!isResizingRef.current) return;
       // Moving left increases inspector width; moving right decreases it
       const deltaX = startXRef.current - e.clientX;
-      const newWidth = Math.max(300, Math.min(650, startWidthRef.current + deltaX));
+      const newWidth = Math.max(340, Math.min(950, startWidthRef.current + deltaX));
       setInspectorWidth(newWidth);
     };
 
@@ -219,7 +219,7 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
 
   const handlePacketClick = useCallback((_step?: unknown) => {
     setInspectorTab('pdu');
-    setInspectorWidth((prev) => Math.max(prev, 480));
+    setInspectorWidth((prev) => Math.max(prev, 580));
   }, []);
 
   const handleDeviceMove = (deviceId: string, x: number, y: number) => {
@@ -269,7 +269,8 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
       return {
         ...device,
         configs: override.configs !== undefined ? override.configs : device.configs,
-        initialState: override.initialState !== undefined ? override.initialState : device.initialState
+        initialState: override.initialState !== undefined ? override.initialState : device.initialState,
+        tables: override.tables !== undefined ? override.tables : device.tables
       };
     });
   }, [labData, activeVariantObj]);
@@ -490,6 +491,8 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
               : []
           }
           operationalStates={deviceOperationalStates}
+          steps={steps}
+          scenarioId={labData.id}
         />
       </div>
     </div>

@@ -55,6 +55,14 @@ export interface TranslationDictionary {
   passThroughEncapsulation: string;
   noneUnencrypted: string;
   noPayloadDissection: string;
+  tabTables: string;
+  macTable: string;
+  routingTable: string;
+  arpCache: string;
+  noTablesAvailable: string;
+  downloadPcap: string;
+  activeLpmTooltip: string;
+  filterPlaceholder: string;
 }
 
 export const translations: Record<SupportedLanguage, TranslationDictionary> = {
@@ -112,7 +120,15 @@ export const translations: Record<SupportedLanguage, TranslationDictionary> = {
     notPresentOrTransparent: 'Not Present / Transparent',
     passThroughEncapsulation: 'Pass-through / End-to-End Encapsulation',
     noneUnencrypted: 'None / Unencrypted',
-    noPayloadDissection: 'No payload dissection'
+    noPayloadDissection: 'No payload dissection',
+    tabTables: 'Tables',
+    macTable: 'MAC Address Table',
+    routingTable: 'IPv4 Routing (FIB)',
+    arpCache: 'ARP Cache',
+    noTablesAvailable: 'No active hardware forwarding tables available',
+    downloadPcap: 'Download Capture (.pcap)',
+    activeLpmTooltip: 'Active Routing Decision: Longest Prefix Match',
+    filterPlaceholder: 'Filter table entries...'
   },
   de: {
     downloadPkt: '.PKT Herunterladen',
@@ -168,6 +184,14 @@ export const translations: Record<SupportedLanguage, TranslationDictionary> = {
     notPresentOrTransparent: 'Nicht vorhanden / Transparent',
     passThroughEncapsulation: 'Durchleitung / End-to-End-Kapselung',
     noneUnencrypted: 'Keine / Unverschlüsselt',
-    noPayloadDissection: 'Keine Nutzdaten-Dissektion'
+    noPayloadDissection: 'Keine Nutzdaten-Dissektion',
+    tabTables: 'Tabellen',
+    macTable: 'MAC-Adresstabelle',
+    routingTable: 'IPv4 Routing (FIB)',
+    arpCache: 'ARP-Cache',
+    noTablesAvailable: 'Keine aktiven Hardware-Weiterleitungstabellen verfügbar',
+    downloadPcap: 'Capture herunterladen (.pcap)',
+    activeLpmTooltip: 'Aktive Routing-Entscheidung: Longest Prefix Match',
+    filterPlaceholder: 'Tabelleneinträge filtern...'
   }
 };

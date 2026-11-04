@@ -8,6 +8,7 @@ import {
 } from '../types';
 import { SupportedLanguage, translations } from '../i18n/translations';
 import { resolveStepPdu, isSecurityViolated } from '../utils/pduSynthesizer';
+import { exportScenarioPcap } from '../utils/pcapExporter';
 import {
   ChevronDown,
   ChevronRight,
@@ -15,7 +16,8 @@ import {
   FileText,
   Info,
   Globe,
-  Zap
+  Zap,
+  Download
 } from 'lucide-react';
 
 export interface PduInspectorProps {
@@ -28,6 +30,9 @@ export interface PduInspectorProps {
   className?: string;
   initialModel?: ReferenceModelType;
   onModelChange?: (model: ReferenceModelType) => void;
+  steps?: SimulationStep[];
+  scenarioId?: string;
+  onDownloadPcap?: () => void;
 }
 
 export const PduInspector: React.FC<PduInspectorProps> = ({
@@ -39,10 +44,23 @@ export const PduInspector: React.FC<PduInspectorProps> = ({
   language = 'en',
   className = '',
   initialModel = 'osi',
-  onModelChange
+  onModelChange,
+  steps = [],
+  scenarioId = 'network-lab',
+  onDownloadPcap
 }) => {
   const t = translations[language] || translations.en;
   const [selectedModel, setSelectedModel] = useState<ReferenceModelType>(initialModel);
+
+  const handleDownloadPcap = () => {
+    if (onDownloadPcap) {
+      onDownloadPcap();
+      return;
+    }
+    const stepsToExport =
+      steps && steps.length > 0 ? steps : (activeStep ? [activeStep] : []);
+    exportScenarioPcap(scenarioId || 'trace', stepsToExport, devices, links);
+  };
 
   const handleModelChange = (model: ReferenceModelType) => {
     setSelectedModel(model);
@@ -177,6 +195,17 @@ export const PduInspector: React.FC<PduInspectorProps> = ({
         >
           <Zap size={13} />
           <span>TCP/IP (4-Layer)</span>
+        </button>
+
+        <button
+          type="button"
+          className="rnlv-pdu-model-btn rnlv-pcap-download-btn"
+          onClick={handleDownloadPcap}
+          data-testid="download-pcap-btn"
+          title={t.downloadPcap || 'Download Capture (.pcap)'}
+        >
+          <Download size={13} />
+          <span>Download Capture (.pcap)</span>
         </button>
       </div>
 

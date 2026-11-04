@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { parseLabScenario } from './labParser';
 import { LabScenarioData } from '../types';
+import fs from 'fs';
+import path from 'path';
 
 describe('parseLabScenario', () => {
   const validData: LabScenarioData = {
@@ -458,6 +460,36 @@ describe('parseLabScenario', () => {
     expect(res3.success).toBe(false);
     if (!res3.success) {
       expect(res3.error).toContain('invalid port mode');
+    }
+  });
+
+  it('successfully parses and validates the root labScenarioTemplate.json', () => {
+    const templatePath = path.resolve(__dirname, '../../labScenarioTemplate.json');
+    expect(fs.existsSync(templatePath)).toBe(true);
+    const rawContent = fs.readFileSync(templatePath, 'utf-8');
+    const result = parseLabScenario(rawContent);
+
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.id).toBe('enterprise-campus-zerotrust-lab');
+      expect(result.data.devices.length).toBeGreaterThanOrEqual(6);
+      expect(result.data.links.length).toBeGreaterThanOrEqual(5);
+      expect(result.data.vlans?.length).toBe(3);
+      expect(result.data.variants?.length).toBe(2);
+
+      // Verify hardened variant
+      const hardened = result.data.variants?.find((v) => v.id === 'hardened');
+      expect(hardened).toBeDefined();
+      expect(hardened?.steps.length).toBeGreaterThanOrEqual(3);
+
+      // Verify vulnerable variant
+      const vulnerable = result.data.variants?.find((v) => v.id === 'vulnerable');
+      expect(vulnerable).toBeDefined();
+      expect(vulnerable?.steps.length).toBeGreaterThanOrEqual(3);
+
+      // Verify challenges are attached to steps
+      const hasChallenges = hardened?.steps.some((s) => s.challenge !== undefined);
+      expect(hasChallenges).toBe(true);
     }
   });
 });

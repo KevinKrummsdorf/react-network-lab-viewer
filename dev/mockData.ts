@@ -12,6 +12,46 @@ export const campusScenario: LabScenarioData = {
       type: 'router',
       x: 18,
       y: 35,
+      tables: {
+        routingTable: [
+          {
+            protocol: 'C',
+            prefix: '192.168.10.0/24',
+            nextHop: 'Directly Connected',
+            metric: '[0/0]',
+            interface: 'Gi0/0.10'
+          },
+          {
+            protocol: 'C',
+            prefix: '192.168.20.0/24',
+            nextHop: 'Directly Connected',
+            metric: '[0/0]',
+            interface: 'Gi0/0.20'
+          },
+          {
+            protocol: 'S',
+            prefix: '0.0.0.0/0',
+            nextHop: '10.0.0.2',
+            metric: '[1/0]',
+            interface: 'Serial1/0',
+            isDefaultGateway: true
+          }
+        ],
+        arpTable: [
+          {
+            ipAddress: '192.168.10.15',
+            macAddress: '00:0C:CF:88:11:01',
+            interface: 'Gi0/0.10',
+            state: 'REACHABLE'
+          },
+          {
+            ipAddress: '192.168.20.10',
+            macAddress: '00:50:79:FE:DC:BA',
+            interface: 'Gi0/0.20',
+            state: 'REACHABLE'
+          }
+        ]
+      },
       configs: [
         {
           title: 'show ip interface brief',
@@ -29,6 +69,31 @@ export const campusScenario: LabScenarioData = {
       type: 'switch',
       x: 50,
       y: 35,
+      tables: {
+        macTable: [
+          {
+            vlan: 10,
+            macAddress: '00:50:79:66:68:01',
+            type: 'STICKY',
+            port: 'Fa0/1',
+            ageSeconds: 0
+          },
+          {
+            vlan: 10,
+            macAddress: '00:50:79:AA:BB:CC',
+            type: 'DYNAMIC',
+            port: 'Fa0/2',
+            ageSeconds: 42
+          },
+          {
+            vlan: 1,
+            macAddress: '00:0C:CF:10:00:01',
+            type: 'DYNAMIC',
+            port: 'Gi0/1',
+            ageSeconds: 15
+          }
+        ]
+      },
       configs: [
         {
           title: 'show port-security interface FastEthernet0/1',
@@ -324,6 +389,7 @@ export const campusScenario: LabScenarioData = {
           target: 'r1',
           packetLabel: '802.1Q Trunk Frame',
           result: 'delivered',
+          matchedRoutePrefix: '0.0.0.0/0',
           explanation: 'Switch floods frame out Gi0/0/1 to Core Router gateway.',
           pdu: {
             layer2: {
@@ -486,6 +552,7 @@ export const campusScenario: LabScenarioData = {
           target: 'r1',
           packetLabel: '802.1Q Trunk Frame',
           result: 'delivered',
+          matchedRoutePrefix: '0.0.0.0/0',
           explanation: 'Traffic forwarded over 1000BASE-SX multi-mode optical fiber uplink to Core Router gateway.',
           pdu: {
             layer2: {
@@ -659,6 +726,7 @@ export const campusScenario: LabScenarioData = {
       target: 'r1',
       packetLabel: '802.1Q Trunk Frame',
       result: 'delivered',
+      matchedRoutePrefix: '0.0.0.0/0',
       explanation: 'Traffic forwarded over 1000BASE-SX multi-mode optical fiber uplink to Core Router gateway.',
       pdu: {
         layer2: {

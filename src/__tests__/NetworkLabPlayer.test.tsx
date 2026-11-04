@@ -154,15 +154,15 @@ describe('NetworkLabPlayer Component Integration', () => {
     const resizer = screen.getByTestId('inspector-resizer');
     const inspector = screen.getByTestId('device-inspector');
 
-    expect(inspector).toHaveStyle({ width: '480px' });
+    expect(inspector).toHaveStyle({ width: '580px' });
 
     // Drag handle leftwards by 80px (increasing width)
     fireEvent(resizer, new MouseEvent('pointerdown', { button: 0, clientX: 600, bubbles: true }));
     fireEvent(window, new MouseEvent('pointermove', { clientX: 520, bubbles: true }));
     fireEvent(window, new MouseEvent('pointerup', { bubbles: true }));
 
-    // New width = 480 + (600 - 520) = 560px
-    expect(inspector).toHaveStyle({ width: '560px' });
+    // New width = 580 + (600 - 520) = 660px
+    expect(inspector).toHaveStyle({ width: '660px' });
   });
 });
 

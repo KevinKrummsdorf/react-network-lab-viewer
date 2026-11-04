@@ -9,6 +9,7 @@ export interface CableLinkProps {
   activeVlanFilter: number | 'all' | null;
   getVlanColor: (vlanId: number) => string;
   activeZoom: number;
+  aspectRatio?: number;
 }
 
 export const CableLink: React.FC<CableLinkProps> = React.memo(({
@@ -18,7 +19,8 @@ export const CableLink: React.FC<CableLinkProps> = React.memo(({
   currentStatus,
   activeVlanFilter,
   getVlanColor,
-  activeZoom
+  activeZoom,
+  aspectRatio = 1.0
 }) => {
   const isErrDisabled = currentStatus === 'err-disabled';
 
@@ -64,22 +66,58 @@ export const CableLink: React.FC<CableLinkProps> = React.memo(({
   // Vector calculations for badges and LEDs
   const dx = x2 - x1;
   const dy = y2 - y1;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  // Perpendicular unit vector (normal)
+  const nx = -uy;
+  const ny = ux;
 
-  // Port Badge Positions: ~18% along vector from each node
-  const srcPortX = x1 + dx * 0.18;
-  const srcPortY = y1 + dy * 0.18;
-  const tgtPortX = x1 + dx * 0.82;
-  const tgtPortY = y1 + dy * 0.82;
-
-  // Standard Badge Position: centered at midpoint 50%
+  // Midpoint
   const midX = x1 + dx * 0.5;
   const midY = y1 + dy * 0.5;
 
-  // LED Dot Positions: ~8% along vector from each node
-  const ledSrcX = x1 + dx * 0.08;
-  const ledSrcY = y1 + dy * 0.08;
-  const ledTgtX = x1 + dx * 0.92;
-  const ledTgtY = y1 + dy * 0.92;
+  // LED Dot Positions: placed outside device icon radius (~28-32 units)
+  const ledDistance = Math.min(len * 0.12, 32);
+  const ledSrcX = x1 + ux * ledDistance;
+  const ledSrcY = y1 + uy * ledDistance;
+  const ledTgtX = x2 - ux * ledDistance;
+  const ledTgtY = y2 - uy * ledDistance;
+
+  // Smart Port Badge Positions:
+  // Positioned clear of device bounding box (min 52 units) and ~22-30% along cable
+  const portDist = Math.min(len * 0.32, Math.max(len * 0.20, 52));
+  // Perpendicular offset ensures badge never collides with or obscures the cable stroke
+  const portPerp = 14;
+
+  const srcPortX = x1 + ux * portDist + nx * portPerp;
+  const srcPortY = y1 + uy * portDist + ny * portPerp;
+
+  const tgtPortX = x2 - ux * portDist + nx * portPerp;
+  const tgtPortY = y2 - uy * portDist + ny * portPerp;
+
+  // Midpoint Badges (Standard & Trunk):
+  const hasStandard = Boolean(link.standard);
+  const hasTrunkBadge = Boolean(isTrunk && allowedVlans.length > 0);
+
+  // If both standard and trunk badges exist, place standard above cable, trunk below cable
+  const stdPerp = hasTrunkBadge ? -13 : -10;
+  const stdX = midX + nx * stdPerp;
+  const stdY = midY + ny * stdPerp;
+
+  const trunkPerp = hasStandard ? 13 : 10;
+  const trunkX = midX + nx * trunkPerp;
+  const trunkY = midY + ny * trunkPerp;
+
+  // Scale factor: counteracts canvas zoom so badges remain at constant screen size at normal zoom,
+  // clamped at 2.0x so at maximum zoom (3.0x) badges stay easily readable and crisp without shrinking into blurry microscopic text,
+  // while aspectY counteracts non-square viewBox stretch from preserveAspectRatio="none"
+  const invScale = 1 / Math.min(2.0, activeZoom);
+  const aspectY = aspectRatio && aspectRatio > 0 ? aspectRatio : 1;
+  const badgeTransform =
+    aspectRatio && aspectRatio !== 1
+      ? `scale(${invScale}, ${invScale * aspectY})`
+      : `scale(${invScale})`;
 
   // Standard badge width estimate based on string length
   const badgeText = link.standard || '';
@@ -237,7 +275,7 @@ export const CableLink: React.FC<CableLinkProps> = React.memo(({
       {link.sourcePort && (
         <g
           data-testid={`port-src-group-${link.id}`}
-          transform={`translate(${srcPortX}, ${srcPortY}) scale(${1 / activeZoom})`}
+          transform={`translate(${srcPortX}, ${srcPortY}) ${badgeTransform}`}
         >
           <rect
             x={-(link.sourcePort.length * 3.5 + 5 + (accessColor ? 5 : 0))}
@@ -267,10 +305,11 @@ export const CableLink: React.FC<CableLinkProps> = React.memo(({
             y={-8}
             textAnchor="middle"
             className="rnlv-port-badge"
+            fill="#f8fafc"
             style={{
               fontSize: '8.5px',
               fontWeight: 500,
-              fontFamily: 'monospace'
+              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'
             }}
             data-testid={`port-src-${link.id}`}
           >
@@ -283,7 +322,7 @@ export const CableLink: React.FC<CableLinkProps> = React.memo(({
       {link.targetPort && (
         <g
           data-testid={`port-tgt-group-${link.id}`}
-          transform={`translate(${tgtPortX}, ${tgtPortY}) scale(${1 / activeZoom})`}
+          transform={`translate(${tgtPortX}, ${tgtPortY}) ${badgeTransform}`}
         >
           <rect
             x={-(link.targetPort.length * 3.5 + 5 + (accessColor ? 5 : 0))}
@@ -313,10 +352,11 @@ export const CableLink: React.FC<CableLinkProps> = React.memo(({
             y={-8}
             textAnchor="middle"
             className="rnlv-port-badge"
+            fill="#f8fafc"
             style={{
               fontSize: '8.5px',
               fontWeight: 500,
-              fontFamily: 'monospace'
+              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'
             }}
             data-testid={`port-tgt-${link.id}`}
           >
@@ -329,7 +369,7 @@ export const CableLink: React.FC<CableLinkProps> = React.memo(({
       {link.standard && (
         <g
           data-testid={`standard-badge-${link.id}`}
-          transform={`translate(${midX}, ${midY}) scale(${1 / activeZoom})`}
+          transform={`translate(${stdX}, ${stdY}) ${badgeTransform}`}
         >
           <rect
             x={-badgeWidth / 2}
@@ -346,10 +386,11 @@ export const CableLink: React.FC<CableLinkProps> = React.memo(({
             y={3}
             textAnchor="middle"
             className="rnlv-standard-badge"
+            fill="#38bdf8"
             style={{
               fontSize: '9px',
-              fontWeight: 600,
-              fontFamily: 'monospace'
+              fontWeight: 700,
+              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'
             }}
           >
             {link.standard}
@@ -361,7 +402,7 @@ export const CableLink: React.FC<CableLinkProps> = React.memo(({
       {isTrunk && (
         <g
           data-testid={`trunk-badge-${link.id}`}
-          transform={`translate(${midX}, ${midY + (link.standard ? 16 : 0)}) scale(${1 / activeZoom})`}
+          transform={`translate(${trunkX}, ${trunkY}) ${badgeTransform}`}
           className="rnlv-trunk-badge-group"
         >
           <rect
@@ -379,11 +420,11 @@ export const CableLink: React.FC<CableLinkProps> = React.memo(({
             y={3}
             textAnchor="middle"
             className="rnlv-trunk-badge-label"
+            fill="#67e8f9"
             style={{
               fontSize: '8.5px',
               fontWeight: 700,
-              fontFamily: 'monospace',
-              fill: '#38bdf8'
+              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'
             }}
           >
             {trunkBadgeText}

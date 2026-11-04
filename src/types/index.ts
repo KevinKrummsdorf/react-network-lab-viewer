@@ -41,6 +41,36 @@ export interface DeviceStepState {
   commands: DeviceCommandOutput[];
 }
 
+export interface MacTableEntry {
+  vlan: number;
+  macAddress: string;
+  type: 'DYNAMIC' | 'STATIC' | 'STICKY';
+  port: string;
+  ageSeconds?: number;
+}
+
+export interface RoutingTableEntry {
+  prefix: string;          // e.g. "192.168.10.0/24", "0.0.0.0/0"
+  nextHop?: string;        // e.g. "10.0.0.2" or "Directly Connected"
+  protocol: 'C' | 'S' | 'O' | 'B' | 'D' | 'L' | 'STATIC' | 'OSPF' | 'BGP' | 'CONNECTED';
+  metric?: string;         // e.g. "[110/2]"
+  interface: string;       // e.g. "Gi0/0/1"
+  isDefaultGateway?: boolean;
+}
+
+export interface ArpTableEntry {
+  ipAddress: string;
+  macAddress: string;
+  interface: string;
+  state: 'REACHABLE' | 'STALE' | 'STATIC' | 'INCOMPLETE';
+}
+
+export interface DeviceForwardingTables {
+  macTable?: MacTableEntry[];
+  routingTable?: RoutingTableEntry[];
+  arpTable?: ArpTableEntry[];
+}
+
 export interface NetworkDevice {
   id: string;
   name: string;
@@ -49,6 +79,7 @@ export interface NetworkDevice {
   y: number; // 0 to 100 percentage
   configs?: DeviceConfig[];
   initialState?: DeviceCommandOutput[];
+  tables?: DeviceForwardingTables;
 }
 
 export interface VlanDefinition {
@@ -126,6 +157,21 @@ export interface PduDetails {
   notes?: string;
 }
 
+export interface ChallengeOption {
+  id: string;
+  text: string;
+  isCorrect: boolean;
+  explanation: string;
+}
+
+export interface StepChallenge {
+  id?: string;
+  category: string;
+  question: string;
+  options: ChallengeOption[];
+  explanation?: string;
+}
+
 export interface SimulationStep {
   step: number;
   title: string;
@@ -143,6 +189,8 @@ export interface SimulationStep {
   pdu?: PduDetails;
   deviceStates?: DeviceStepState[];
   vlanId?: number; // Explicit 802.1Q VLAN ID for this simulation step
+  challenge?: StepChallenge; // Interactive quiz checkpoint for educational scenarios
+  matchedRoutePrefix?: string; // Active FIB entry prefix highlighted for visual Longest Prefix Match
 }
 
 export type SimulationVariantMode = 'vulnerable' | 'hardened';
@@ -158,6 +206,7 @@ export interface ScenarioVariant {
     deviceId: string;
     configs?: DeviceConfig[];
     initialState?: DeviceCommandOutput[];
+    tables?: DeviceForwardingTables;
   }>;
 }
 

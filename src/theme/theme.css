@@ -150,10 +150,6 @@
   transform-origin: 0 0;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  text-rendering: geometricPrecision;
-  shape-rendering: geometricPrecision;
-  image-rendering: -webkit-optimize-contrast;
-  image-rendering: crisp-edges;
 }
 
 /* Zoom & Pan Floating Controls */
@@ -213,8 +209,9 @@
 }
 
 .rnlv-inspector-pane {
-  min-width: 300px;
-  max-width: 650px;
+  min-width: 340px;
+  max-width: 950px;
+  width: 580px;
   flex-shrink: 0;
   border-left: 1px solid var(--rnlv-border-default);
   background-color: var(--rnlv-bg-secondary);
@@ -225,13 +222,19 @@
 
 @media (min-width: 1024px) {
   .rnlv-inspector-pane {
-    width: 420px;
+    width: 540px;
   }
 }
 
 @media (min-width: 1280px) {
   .rnlv-inspector-pane {
-    width: 480px;
+    width: 580px;
+  }
+}
+
+@media (min-width: 1536px) {
+  .rnlv-inspector-pane {
+    width: 680px;
   }
 }
 
@@ -612,8 +615,6 @@
   display: block;
   shape-rendering: geometricPrecision;
   text-rendering: geometricPrecision;
-  image-rendering: -webkit-optimize-contrast;
-  image-rendering: crisp-edges;
 }
 
 .cisco-icon * {
@@ -621,14 +622,15 @@
 }
 
 .rnlv-device-label {
-  margin-top: 4px;
+  margin-top: 5px;
   font-size: 11px;
   font-weight: 600;
-  color: var(--rnlv-text-primary);
-  background-color: rgba(15, 23, 42, 0.85);
-  padding: 2px 6px;
+  color: #f8fafc;
+  background-color: rgba(11, 19, 43, 0.95);
+  padding: 2px 8px;
   border-radius: 4px;
-  border: 1px solid var(--rnlv-border-subtle);
+  border: 1px solid rgba(51, 65, 85, 0.8);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
   text-align: center;
   white-space: nowrap;
   -webkit-font-smoothing: antialiased;
@@ -645,8 +647,6 @@
   height: 100%;
   pointer-events: none;
   z-index: 5;
-  shape-rendering: geometricPrecision;
-  text-rendering: geometricPrecision;
 }
 
 .rnlv-cable-path {
@@ -703,8 +703,9 @@
 .rnlv-port-badge {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 8.5px;
-  fill: var(--rnlv-text-secondary);
-  font-weight: 500;
+  fill: #f8fafc;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   user-select: none;
   pointer-events: none;
 }
@@ -712,16 +713,17 @@
 .rnlv-standard-badge {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 9px;
-  font-weight: 600;
-  fill: var(--rnlv-accent-teal);
+  font-weight: 700;
+  fill: #38bdf8;
+  letter-spacing: 0.03em;
   user-select: none;
   pointer-events: none;
 }
 
 .rnlv-badge-pill {
-  fill: rgba(15, 23, 42, 0.85);
-  stroke: var(--rnlv-border-default);
-  stroke-width: 1px;
+  fill: #0b1329;
+  stroke: #475569;
+  stroke-width: 1.2px;
   vector-effect: non-scaling-stroke;
   pointer-events: none;
 }
@@ -964,11 +966,13 @@
 
 /* Device Inspector */
 .rnlv-inspector-header {
-  padding: 12px 16px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--rnlv-border-default);
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .rnlv-inspector-title {
@@ -1108,21 +1112,26 @@
   display: flex;
   align-items: center;
   gap: 4px;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
 }
 
 .rnlv-inspector-tab-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   background: transparent;
   border: 1px solid transparent;
   border-radius: 6px;
-  padding: 5px 10px;
+  padding: 4px 8px;
   color: var(--rnlv-text-muted);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.15s ease;
+  flex-shrink: 0;
 }
 
 .rnlv-inspector-tab-btn:hover {
@@ -1779,13 +1788,16 @@
 }
 
 .rnlv-trunk-badge-pill {
-  fill: rgba(15, 23, 42, 0.92);
-  stroke: var(--rnlv-border-default);
-  stroke-width: 1px;
+  fill: #070e22;
+  stroke: #0284c7;
+  stroke-width: 1.2px;
 }
 
 .rnlv-trunk-badge-label {
-  letter-spacing: 0.4px;
+  font-size: 8.5px;
+  font-weight: 700;
+  fill: #67e8f9;
+  letter-spacing: 0.03em;
 }
 
 /* 802.1Q Tag Badges on Simulation Packet */
@@ -2123,13 +2135,489 @@
   background-color: #f1f5f9;
 }
 
+.rnlv-root[data-theme='light'] .rnlv-device-label {
+  color: #0f172a;
+  background-color: rgba(255, 255, 255, 0.95);
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.rnlv-root[data-theme='light'] .rnlv-badge-pill {
+  fill: #ffffff;
+  stroke: #94a3b8;
+  stroke-width: 1.2px;
+}
+
+.rnlv-root[data-theme='light'] .rnlv-port-badge {
+  fill: #0f172a;
+  font-weight: 600;
+}
+
+.rnlv-root[data-theme='light'] .rnlv-standard-badge {
+  fill: #0284c7;
+  font-weight: 700;
+}
+
 .rnlv-root[data-theme='light'] .rnlv-trunk-badge-pill {
-  fill: rgba(255, 255, 255, 0.95);
-  stroke: #cbd5e1;
+  fill: #f0f9ff;
+  stroke: #0284c7;
+  stroke-width: 1.2px;
+}
+
+.rnlv-root[data-theme='light'] .rnlv-trunk-badge-label {
+  fill: #0369a1;
+  font-weight: 700;
 }
 
 .rnlv-root[data-theme='light'] .rnlv-trunk-casing {
   stroke: rgba(255, 255, 255, 0.9);
 }
+
+/* ==========================================================================
+   INTERACTIVE FORWARDING TABLES (FIB / MAC / ARP) & CYBER-DATA-GRID
+   ========================================================================== */
+
+.rnlv-forwarding-tables {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.rnlv-table-subnav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 4px;
+  background-color: var(--rnlv-bg-primary);
+  border: 1px solid var(--rnlv-border-default);
+  border-radius: 6px;
+}
+
+.rnlv-table-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--rnlv-text-secondary);
+  cursor: pointer;
+  transition: all 0.15s ease-in-out;
+}
+
+.rnlv-table-pill:hover {
+  background-color: var(--rnlv-bg-tertiary);
+  color: var(--rnlv-text-primary);
+}
+
+.rnlv-table-pill.active {
+  background-color: var(--rnlv-cisco-blue);
+  color: #ffffff;
+  border-color: var(--rnlv-cisco-blue);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.rnlv-table-counter {
+  font-size: 0.7rem;
+  opacity: 0.85;
+  font-family: ui-monospace, monospace;
+}
+
+.rnlv-table-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rnlv-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 180px;
+}
+
+.rnlv-search-icon {
+  position: absolute;
+  left: 10px;
+  color: var(--rnlv-text-muted);
+  pointer-events: none;
+}
+
+.rnlv-table-filter-input {
+  width: 100%;
+  padding: 6px 28px 6px 30px;
+  font-size: 0.8rem;
+  background-color: var(--rnlv-bg-primary);
+  border: 1px solid var(--rnlv-border-default);
+  border-radius: 5px;
+  color: var(--rnlv-text-primary);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.rnlv-table-filter-input:focus {
+  border-color: var(--rnlv-accent-teal);
+  box-shadow: 0 0 0 2px rgba(74, 189, 172, 0.2);
+}
+
+.rnlv-search-clear {
+  position: absolute;
+  right: 8px;
+  background: none;
+  border: none;
+  color: var(--rnlv-text-muted);
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1;
+  padding: 2px 4px;
+}
+
+.rnlv-search-clear:hover {
+  color: var(--rnlv-text-primary);
+}
+
+.rnlv-lpm-indicator-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  font-size: 0.72rem;
+  border-radius: 4px;
+  background-color: rgba(8, 51, 68, 0.8);
+  border: 1px solid rgba(34, 211, 238, 0.4);
+  color: #67e8f9;
+  font-family: ui-monospace, monospace;
+}
+
+.rnlv-lpm-chip-icon {
+  color: #22d3ee;
+  animation: rnlv-pulse-fast 1.5s ease-in-out infinite;
+}
+
+@keyframes rnlv-pulse-fast {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(0.9); }
+}
+
+.rnlv-table-container {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--rnlv-border-default);
+  border-radius: 6px;
+  background-color: var(--rnlv-bg-terminal);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.rnlv-cyber-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  text-align: left;
+}
+
+.rnlv-cyber-table thead th {
+  padding: 8px 10px;
+  background-color: rgba(15, 23, 42, 0.95);
+  color: var(--rnlv-text-secondary);
+  font-weight: 600;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid var(--rnlv-border-default);
+  white-space: nowrap;
+}
+
+.rnlv-cyber-table tbody tr {
+  border-bottom: 1px solid rgba(51, 65, 85, 0.4);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.rnlv-cyber-table tbody tr:last-child {
+  border-bottom: none;
+}
+
+.rnlv-cyber-table tbody tr:hover {
+  background-color: rgba(51, 65, 85, 0.25);
+}
+
+.rnlv-cyber-table td {
+  padding: 8px 10px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.rnlv-cell-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.76rem;
+}
+
+.rnlv-table-empty-row {
+  text-align: center;
+  padding: 24px 12px;
+  color: var(--rnlv-text-muted);
+  font-style: italic;
+}
+
+/* ==========================================================================
+   LONGEST PREFIX MATCH (LPM) GLOWING ROW HIGHLIGHT
+   ========================================================================== */
+
+.rnlv-cyber-table tbody tr.rnlv-lpm-matched {
+  border-left: 4px solid #22d3ee !important;
+  background-color: rgba(8, 51, 68, 0.45) !important;
+  color: #a5f3fc !important;
+  box-shadow: inset 0 0 14px rgba(34, 211, 238, 0.18), 0 0 8px rgba(34, 211, 238, 0.25) !important;
+  animation: rnlv-lpm-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes rnlv-lpm-pulse {
+  0%, 100% {
+    border-left-color: #22d3ee;
+    box-shadow: inset 0 0 14px rgba(34, 211, 238, 0.18), 0 0 8px rgba(34, 211, 238, 0.25);
+  }
+  50% {
+    border-left-color: #67e8f9;
+    box-shadow: inset 0 0 20px rgba(34, 211, 238, 0.35), 0 0 14px rgba(34, 211, 238, 0.4);
+  }
+}
+
+.rnlv-lpm-match-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  border-radius: 3px;
+  background-color: #083344;
+  border: 1px solid #22d3ee;
+  color: #22d3ee;
+  box-shadow: 0 0 6px rgba(34, 211, 238, 0.4);
+  letter-spacing: 0.04em;
+  animation: rnlv-lpm-badge-glow 1.8s ease-in-out infinite;
+}
+
+@keyframes rnlv-lpm-badge-glow {
+  0%, 100% {
+    box-shadow: 0 0 6px rgba(34, 211, 238, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 12px rgba(34, 211, 238, 0.7);
+  }
+}
+
+.rnlv-default-gw-tag {
+  display: inline-block;
+  padding: 1px 4px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  border-radius: 2px;
+  background-color: rgba(56, 189, 248, 0.15);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.3);
+}
+
+/* ==========================================================================
+   FORWARDING TABLE PROTOCOL & STATE BADGES
+   ========================================================================== */
+
+.rnlv-protocol-badge {
+  display: inline-block;
+  padding: 2px 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  border-radius: 3px;
+  font-family: ui-monospace, monospace;
+}
+
+.rnlv-proto-c {
+  background-color: rgba(20, 184, 166, 0.15);
+  color: #2dd4bf;
+  border: 1px solid rgba(20, 184, 166, 0.4);
+}
+
+.rnlv-proto-s {
+  background-color: rgba(2, 132, 199, 0.15);
+  color: #38bdf8;
+  border: 1px solid rgba(2, 132, 199, 0.4);
+}
+
+.rnlv-proto-o {
+  background-color: rgba(168, 85, 247, 0.15);
+  color: #c084fc;
+  border: 1px solid rgba(168, 85, 247, 0.4);
+}
+
+.rnlv-proto-b {
+  background-color: rgba(249, 115, 22, 0.15);
+  color: #fb923c;
+  border: 1px solid rgba(249, 115, 22, 0.4);
+}
+
+.rnlv-proto-d {
+  background-color: rgba(245, 158, 11, 0.15);
+  color: #fde047;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+}
+
+.rnlv-proto-l {
+  background-color: rgba(100, 116, 139, 0.15);
+  color: #94a3b8;
+  border: 1px solid rgba(100, 116, 139, 0.4);
+}
+
+.rnlv-proto-default {
+  background-color: rgba(148, 163, 184, 0.1);
+  color: var(--rnlv-text-secondary);
+  border: 1px solid var(--rnlv-border-default);
+}
+
+/* MAC Address Table Badges */
+.rnlv-vlan-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  border-radius: 3px;
+  background-color: rgba(56, 189, 248, 0.1);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.3);
+}
+
+.rnlv-mac-type-badge {
+  display: inline-block;
+  padding: 2px 6px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  border-radius: 3px;
+  text-transform: uppercase;
+}
+
+.rnlv-mac-type-badge.dynamic {
+  background-color: rgba(74, 189, 172, 0.15);
+  color: #4abdac;
+  border: 1px solid rgba(74, 189, 172, 0.3);
+}
+
+.rnlv-mac-type-badge.static {
+  background-color: rgba(59, 130, 246, 0.15);
+  color: #60a5fa;
+  border: 1px solid rgba(59, 130, 246, 0.3);
+}
+
+.rnlv-mac-type-badge.sticky {
+  background-color: rgba(245, 158, 11, 0.18);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+}
+
+.rnlv-interface-badge {
+  display: inline-block;
+  padding: 1px 5px;
+  font-size: 0.72rem;
+  border-radius: 3px;
+  background-color: rgba(148, 163, 184, 0.1);
+  color: var(--rnlv-text-primary);
+  border: 1px solid var(--rnlv-border-default);
+}
+
+/* ARP Cache Badges */
+.rnlv-arp-badge {
+  display: inline-block;
+  padding: 2px 6px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  border-radius: 3px;
+  text-transform: uppercase;
+}
+
+.rnlv-arp-reachable {
+  background-color: rgba(16, 185, 129, 0.15);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+
+.rnlv-arp-stale {
+  background-color: rgba(245, 158, 11, 0.15);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+}
+
+.rnlv-arp-static {
+  background-color: rgba(59, 130, 246, 0.15);
+  color: #60a5fa;
+  border: 1px solid rgba(59, 130, 246, 0.4);
+}
+
+.rnlv-arp-incomplete {
+  background-color: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+}
+
+/* PCAP Exporter Download Button in PduInspector */
+.rnlv-pcap-download-btn {
+  margin-left: auto;
+  border-color: rgba(74, 189, 172, 0.3) !important;
+  color: var(--rnlv-accent-teal) !important;
+}
+
+.rnlv-pcap-download-btn:hover {
+  background-color: rgba(74, 189, 172, 0.15) !important;
+  border-color: var(--rnlv-accent-teal) !important;
+}
+
+/* Light Theme Overrides for Forwarding Tables */
+.rnlv-root[data-theme='light'] .rnlv-table-subnav {
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.rnlv-root[data-theme='light'] .rnlv-table-filter-input {
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.rnlv-root[data-theme='light'] .rnlv-table-container {
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+}
+
+.rnlv-root[data-theme='light'] .rnlv-cyber-table thead th {
+  background-color: #f1f5f9;
+  color: #475569;
+  border-color: #cbd5e1;
+}
+
+.rnlv-root[data-theme='light'] .rnlv-cyber-table tbody tr {
+  border-bottom-color: #e2e8f0;
+}
+
+.rnlv-root[data-theme='light'] .rnlv-cyber-table tbody tr:hover {
+  background-color: #f8fafc;
+}
+
+.rnlv-root[data-theme='light'] .rnlv-cyber-table tbody tr.rnlv-lpm-matched {
+  background-color: #ecfeff !important;
+  border-left-color: #0891b2 !important;
+  color: #0e7490 !important;
+  box-shadow: inset 0 0 10px rgba(8, 145, 178, 0.15), 0 0 6px rgba(8, 145, 178, 0.2) !important;
+}
+
+.rnlv-root[data-theme='light'] .rnlv-lpm-match-pill {
+  background-color: #ecfeff;
+  border-color: #0891b2;
+  color: #0e7490;
+}
+
 
 

@@ -1,0 +1,961 @@
+{
+  "_comment": "react-network-lab-viewer Educational Scenario Template - Enterprise Architecture Case Study",
+  "_templateGuide": {
+    "author": "Principal Network Architecture & Documentation Engineering Team",
+    "version": "1.0.0",
+    "specification": "LabScenarioData (TypeScript 5.x)",
+    "description": "Comprehensive reference blueprint demonstrating topology layout, IEEE 802.1Q multi-VLAN segmentation, Layer 1-7 PDU inspection, dual-mode Attack vs. Defense branching, dynamic Cisco CLI operational states, syslog emissions, and interactive checkpoint challenges.",
+    "instructions": [
+      "Coordinates: 'x' and 'y' must be percentage values between 0 and 100 relative to canvas width/height.",
+      "VLANs: Assign distinct colors to global VLAN definitions and reference them in access/trunk links.",
+      "Variants: Use 'vulnerable' (unmitigated attack vector) and 'hardened' (active policy mitigation).",
+      "PDU Inspector: Populate layer1 through layer7 headers for deep packet inspection fidelity.",
+      "Challenges: Include 'challenge' objects on simulation steps to embed interactive learning checkpoints."
+    ]
+  },
+  "id": "enterprise-campus-zerotrust-lab",
+  "title": "Enterprise Zero-Trust Campus: 802.1X Port Security, 802.1Q Trunking & Perimeter Defense",
+  "description": "An interactive architectural case study comparing unmitigated Layer 2 CAM exhaustion and MAC spoofing against hardened Cisco Port-Security (sticky MAC, violation shutdown) and stateful perimeter inspection.",
+  "downloadUrl": "https://raw.githubusercontent.com/react-network-lab-viewer/labs/main/enterprise-campus-zerotrust.pkt",
+  "defaultVariant": "hardened",
+  "vlans": [
+    {
+      "id": 10,
+      "name": "Corporate-Workstations",
+      "color": "#38bdf8",
+      "subnet": "192.168.10.0/24",
+      "description": "Authenticated employee workstations with dynamic 802.1X and DHCP snooping enforcement."
+    },
+    {
+      "id": 20,
+      "name": "DataCenter-Services",
+      "color": "#34d399",
+      "subnet": "192.168.20.0/24",
+      "description": "Isolated mission-critical data center hosting RADIUS AAA, Directory Services, and ERP workloads."
+    },
+    {
+      "id": 99,
+      "name": "Management-Net",
+      "color": "#fbbf24",
+      "subnet": "192.168.99.0/24",
+      "description": "Out-of-band infrastructure management segment carrying encrypted SSH, SNMPv3, and syslog telemetry."
+    }
+  ],
+  "devices": [
+    {
+      "id": "edge-fw",
+      "name": "Perimeter-ASA-Firewall",
+      "type": "firewall",
+      "x": 12,
+      "y": 35,
+      "configs": [
+        {
+          "title": "show running-config interface",
+          "content": "interface GigabitEthernet0/0\n nameif outside\n security-level 0\n ip address 203.0.113.1 255.255.255.252\n no shutdown\n!\ninterface GigabitEthernet0/1\n nameif inside\n security-level 100\n ip address 10.0.0.2 255.255.255.252\n no shutdown"
+        },
+        {
+          "title": "show access-list",
+          "content": "access-list OUTSIDE_IN extended permit tcp any host 10.0.0.10 eq 443 (hitcnt=142)\naccess-list OUTSIDE_IN extended deny ip any any log interval 300 (hitcnt=892)"
+        }
+      ],
+      "initialState": [
+        {
+          "command": "show interface ip brief",
+          "output": "Interface                  IP-Address      OK? Method Status                Protocol\nGigabitEthernet0/0         203.0.113.1     YES CONFIG up                    up      \nGigabitEthernet0/1         10.0.0.2        YES CONFIG up                    up      "
+        },
+        {
+          "command": "show access-list OUTSIDE_IN",
+          "output": "access-list OUTSIDE_IN; 2 elements; name hash: 0x5a1f2b\n  access-list OUTSIDE_IN line 1 extended permit tcp any host 10.0.0.10 eq https (hitcnt=142)\n  access-list OUTSIDE_IN line 2 extended deny ip any any log (hitcnt=892)"
+        }
+      ]
+    },
+    {
+      "id": "core-rtr",
+      "name": "HQ-Core-Router",
+      "type": "router",
+      "x": 32,
+      "y": 35,
+      "configs": [
+        {
+          "title": "show ip interface brief",
+          "content": "Interface                  IP-Address      OK? Method Status                Protocol\nSerial0/1/0                10.0.0.1        YES NVRAM  up                    up      \nGigabitEthernet0/0/0       192.168.99.1    YES NVRAM  up                    up      \nGigabitEthernet0/0/0.10    192.168.10.1    YES NVRAM  up                    up      \nGigabitEthernet0/0/0.20    192.168.20.1    YES NVRAM  up                    up      "
+        },
+        {
+          "title": "show ip route",
+          "content": "Codes: C - connected, S - static, R - RIP, O - OSPF, IA - OSPF inter area\nGateway of last resort is 10.0.0.2 to network 0.0.0.0\n\nS*    0.0.0.0/0 [1/0] via 10.0.0.2, Serial0/1/0\n      10.0.0.0/30 is subnetted, 1 subnets\nC        10.0.0.0 is directly connected, Serial0/1/0\n      192.168.10.0/24 is subnetted, 1 subnets\nC        192.168.10.0 is directly connected, GigabitEthernet0/0/0.10\n      192.168.20.0/24 is subnetted, 1 subnets\nC        192.168.20.0 is directly connected, GigabitEthernet0/0/0.20\n      192.168.99.0/24 is subnetted, 1 subnets\nC        192.168.99.0 is directly connected, GigabitEthernet0/0/0"
+        }
+      ],
+      "initialState": [
+        {
+          "command": "show ip interface brief",
+          "output": "Interface                  IP-Address      OK? Method Status                Protocol\nSerial0/1/0                10.0.0.1        YES NVRAM  up                    up      \nGigabitEthernet0/0/0       192.168.99.1    YES NVRAM  up                    up      \nGigabitEthernet0/0/0.10    192.168.10.1    YES NVRAM  up                    up      \nGigabitEthernet0/0/0.20    192.168.20.1    YES NVRAM  up                    up      "
+        },
+        {
+          "command": "show version",
+          "output": "Cisco IOS XE Software, Version 17.06.01a\nCisco ISR4451-X/K9\nSystem image file is \"bootflash:isr4400-universalk9.17.06.01a.SPA.bin\"\nUptime is 4 weeks, 2 days, 14 hours, 32 minutes"
+        }
+      ]
+    },
+    {
+      "id": "dist-sw",
+      "name": "HQ-Dist-L3Switch",
+      "type": "multilayer-switch",
+      "x": 54,
+      "y": 35,
+      "configs": [
+        {
+          "title": "show interfaces trunk",
+          "content": "Port        Mode             Encapsulation  Status        Native vlan\nTe1/1/1     on               802.1q         trunking      99\nGi1/0/24    on               802.1q         trunking      99\n\nPort        Vlans allowed on trunk\nTe1/1/1     10,20,99\nGi1/0/24    10,99\n\nPort        Vlans in spanning tree forwarding state and not pruned\nTe1/1/1     10,20,99\nGi1/0/24    10,99"
+        },
+        {
+          "title": "show ip interface brief",
+          "content": "Interface                  IP-Address      OK? Method Status                Protocol\nVlan10                     192.168.10.254  YES NVRAM  up                    up      \nVlan20                     192.168.20.254  YES NVRAM  up                    up      \nVlan99                     192.168.99.254  YES NVRAM  up                    up      "
+        }
+      ],
+      "initialState": [
+        {
+          "command": "show interfaces trunk",
+          "output": "Port        Mode             Encapsulation  Status        Native vlan\nTe1/1/1     on               802.1q         trunking      99\nGi1/0/24    on               802.1q         trunking      99\n\nPort        Vlans allowed on trunk\nTe1/1/1     10,20,99\nGi1/0/24    10,99"
+        },
+        {
+          "command": "show ip route summary",
+          "output": "IP routing table name is default (0x0)\nRoute Source    Networks    Subnets     Replicates  Overhead    Memory (bytes)\nconnected       0           3           0           216         480\nstatic          1           0           0           72          160\nTotal           1           3           0           288         640"
+        }
+      ]
+    },
+    {
+      "id": "edge-sw",
+      "name": "Floor1-Access-SW",
+      "type": "switch",
+      "x": 74,
+      "y": 35,
+      "configs": [
+        {
+          "title": "show running-config interface FastEthernet0/1",
+          "content": "interface FastEthernet0/1\n description Corporate-Workstation-01\n switchport access vlan 10\n switchport mode access\n switchport port-security\n switchport port-security maximum 1\n switchport port-security violation shutdown\n switchport port-security mac-address sticky\n spanning-tree portfast\n spanning-tree bpduguard enable"
+        },
+        {
+          "title": "show interfaces status",
+          "content": "Port      Name               Status       Vlan       Duplex  Speed Type\nGi0/1     Uplink-to-DistSW   connected    trunk      full    1000  1000BASE-SX\nFa0/1     Corp-Workstation   connected    10         full     100  100BASE-TX\nFa0/2     Guest-Drop-Jack    connected    10         full     100  100BASE-TX"
+        }
+      ],
+      "initialState": [
+        {
+          "command": "show port-security interface Fa0/1",
+          "output": "Port Security              : Enabled\nPort Status                : Secure-up\nViolation Mode             : Shutdown\nAging Time                 : 0 mins\nAging Type                 : Absolute\nSecureStatic Address Aging : Disabled\nMaximum MAC Addresses      : 1\nTotal MAC Addresses        : 0\nConfigured MAC Addresses   : 0\nSticky MAC Addresses       : 0\nLast Source Address:Vlan   : 0000.0000.0000:0\nSecurity Violation Count   : 0"
+        },
+        {
+          "command": "show port-security interface Fa0/2",
+          "output": "Port Security              : Enabled\nPort Status                : Secure-up\nViolation Mode             : Shutdown\nAging Time                 : 0 mins\nAging Type                 : Absolute\nSecureStatic Address Aging : Disabled\nMaximum MAC Addresses      : 1\nTotal MAC Addresses        : 0\nConfigured MAC Addresses   : 0\nSticky MAC Addresses       : 0\nLast Source Address:Vlan   : 0000.0000.0000:0\nSecurity Violation Count   : 0"
+        },
+        {
+          "command": "show mac address-table",
+          "output": "          Mac Address Table\n-------------------------------------------\n\nVlan    Mac Address       Type        Ports\n----    -----------       --------    -----\nTotal Mac Addresses for this criterion: 0"
+        },
+        {
+          "command": "show interfaces status",
+          "output": "Port      Name               Status       Vlan       Duplex  Speed Type\nGi0/1     Uplink-to-DistSW   connected    trunk      full    1000  1000BASE-SX\nFa0/1     Corp-Workstation   connected    10         full     100  100BASE-TX\nFa0/2     Guest-Drop-Jack    connected    10         full     100  100BASE-TX"
+        }
+      ]
+    },
+    {
+      "id": "pc-corp",
+      "name": "Corp-Workstation-01",
+      "type": "pc",
+      "x": 92,
+      "y": 20,
+      "configs": [
+        {
+          "title": "ipconfig /all",
+          "content": "FastEthernet0 Connection:\n   Connection-specific DNS Suffix  . : corp.internal\n   Physical Address. . . . . . . . . : 0050.7966.6801\n   DHCP Enabled. . . . . . . . . . . : Yes\n   IPv4 Address. . . . . . . . . . . : 192.168.10.15\n   Subnet Mask . . . . . . . . . . . : 255.255.255.0\n   Default Gateway . . . . . . . . . : 192.168.10.1\n   DNS Servers . . . . . . . . . . . : 192.168.20.10"
+        }
+      ]
+    },
+    {
+      "id": "pc-rogue",
+      "name": "Rogue-Attacker-Laptop",
+      "type": "pc",
+      "x": 92,
+      "y": 55,
+      "configs": [
+        {
+          "title": "ip address show eth0",
+          "content": "2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc pfifo_fast state UP group default qlen 1000\n    link/ether 00:50:79:de:ad:01 brd ff:ff:ff:ff:ff:ff\n    inet 192.168.10.99/24 brd 192.168.10.255 scope global eth0\n       valid_lft forever preferred_lft forever"
+        },
+        {
+          "title": "cat /etc/macchanger.conf",
+          "content": "MODE=random\nTARGET_INTERFACE=eth0\nLOG_FACILITY=syslog"
+        }
+      ]
+    },
+    {
+      "id": "srv-radius",
+      "name": "Enterprise-AAA-RADIUS",
+      "type": "server",
+      "x": 54,
+      "y": 74,
+      "configs": [
+        {
+          "title": "cat /etc/freeradius/3.0/clients.conf",
+          "content": "client Floor1-Access-SW {\n    ipaddr          = 192.168.99.10\n    secret          = RadiusTacacsKey2026!\n    require_message_authenticator = yes\n    nas_type        = cisco\n}\n\nclient HQ-Dist-L3Switch {\n    ipaddr          = 192.168.99.254\n    secret          = RadiusTacacsKey2026!\n    nas_type        = cisco\n}"
+        },
+        {
+          "title": "systemctl status freeradius",
+          "content": "● freeradius.service - FreeRADIUS multi-protocol policy server\n   Loaded: loaded (/lib/systemd/system/freeradius.service; enabled; vendor preset: enabled)\n   Active: active (running) since Mon 2026-10-12 08:00:15 UTC; 3 days ago\n Main PID: 1245 (freeradius)\n    Tasks: 6 (limit: 4915)\n   Memory: 42.8M\n   CGroup: /system.slice/freeradius.service\n           └─1245 /usr/sbin/freeradius -f"
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "id": "link-fw-rtr",
+      "source": "edge-fw",
+      "target": "core-rtr",
+      "sourcePort": "Gi0/1",
+      "targetPort": "Serial0/1/0",
+      "cableType": "serial",
+      "standard": "Serial-V35",
+      "speed": "2.048 Mbps",
+      "status": "up",
+      "vlanConfig": {
+        "mode": "routed"
+      }
+    },
+    {
+      "id": "link-rtr-dist",
+      "source": "core-rtr",
+      "target": "dist-sw",
+      "sourcePort": "Gi0/0/0",
+      "targetPort": "Te1/1/1",
+      "cableType": "fiber",
+      "standard": "10GBASE-SR",
+      "speed": "10 Gbps",
+      "status": "up",
+      "vlanConfig": {
+        "mode": "trunk",
+        "allowedVlans": [10, 20, 99],
+        "nativeVlan": 99
+      }
+    },
+    {
+      "id": "link-dist-edge",
+      "source": "dist-sw",
+      "target": "edge-sw",
+      "sourcePort": "Gi1/0/24",
+      "targetPort": "Gi0/1",
+      "cableType": "fiber",
+      "standard": "1000BASE-SX",
+      "speed": "1 Gbps",
+      "status": "up",
+      "vlanConfig": {
+        "mode": "trunk",
+        "allowedVlans": [10, 99],
+        "nativeVlan": 99
+      }
+    },
+    {
+      "id": "link-edge-pccorp",
+      "source": "edge-sw",
+      "target": "pc-corp",
+      "sourcePort": "Fa0/1",
+      "targetPort": "FastEth0",
+      "cableType": "copper-straight",
+      "standard": "100BASE-TX",
+      "speed": "100 Mbps",
+      "status": "up",
+      "vlanConfig": {
+        "mode": "access",
+        "accessVlan": 10
+      }
+    },
+    {
+      "id": "link-edge-pcrogue",
+      "source": "edge-sw",
+      "target": "pc-rogue",
+      "sourcePort": "Fa0/2",
+      "targetPort": "Eth0",
+      "cableType": "copper-straight",
+      "standard": "100BASE-TX",
+      "speed": "100 Mbps",
+      "status": "up",
+      "vlanConfig": {
+        "mode": "access",
+        "accessVlan": 10
+      }
+    },
+    {
+      "id": "link-dist-srv",
+      "source": "dist-sw",
+      "target": "srv-radius",
+      "sourcePort": "Gi1/0/10",
+      "targetPort": "Eth0",
+      "cableType": "copper-straight",
+      "standard": "1000BASE-T",
+      "speed": "1 Gbps",
+      "status": "up",
+      "vlanConfig": {
+        "mode": "access",
+        "accessVlan": 20
+      }
+    }
+  ],
+  "variants": [
+    {
+      "id": "vulnerable",
+      "label": "Attack Track (Unmitigated)",
+      "badgeText": "POLICY: UNRESTRICTED",
+      "description": "Baseline unhardened profile without 802.1X, port-security, or ACLs. Demonstrates unauthorized MAC flooding, CAM table inundation, and unrestricted lateral movement across broadcast boundaries.",
+      "deviceOverrides": [
+        {
+          "deviceId": "edge-sw",
+          "configs": [
+            {
+              "title": "show running-config interface FastEthernet0/2",
+              "content": "interface FastEthernet0/2\n description Guest-Drop-Jack\n switchport access vlan 10\n switchport mode access\n! Port-Security is DISABLED by default\n! No BPDU Guard or Storm-Control configured"
+            }
+          ],
+          "initialState": [
+            {
+              "command": "show port-security interface Fa0/2",
+              "output": "Port Security              : Disabled\nPort Status                : Unsecure\nViolation Mode             : None\nMaximum MAC Addresses      : N/A\nTotal MAC Addresses        : 0\nConfigured MAC Addresses   : 0\nSticky MAC Addresses       : 0\nSecurity Violation Count   : 0"
+            },
+            {
+              "command": "show mac address-table",
+              "output": "          Mac Address Table\n-------------------------------------------\n\nVlan    Mac Address       Type        Ports\n----    -----------       --------    -----\nTotal Mac Addresses for this criterion: 0"
+            },
+            {
+              "command": "show interfaces status",
+              "output": "Port      Name               Status       Vlan       Duplex  Speed Type\nGi0/1     Uplink-to-DistSW   connected    trunk      full    1000  1000BASE-SX\nFa0/1     Corp-Workstation   connected    10         full     100  100BASE-TX\nFa0/2     Guest-Drop-Jack    connected    10         full     100  100BASE-TX"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Legitimate Station ARP Probe & Baseline CAM Registration",
+          "source": "pc-corp",
+          "target": "edge-sw",
+          "packetLabel": "ARP Request (VLAN 10)",
+          "result": "delivered",
+          "vlanId": 10,
+          "explanation": "Alice's corporate workstation broadcasts an ARP request seeking the default gateway's MAC address (192.168.10.1). The access switch receives the untagged frame on access port Fa0/1 and dynamically learns Alice's hardware address (0050.7966.6801) into VLAN 10's CAM table.",
+          "pdu": {
+            "layer1": {
+              "interfacePath": "FastEth0 -> Fa0/1",
+              "physicalStandard": "100BASE-TX",
+              "frameLengthBytes": 64,
+              "encapsulationType": "Ethernet II"
+            },
+            "layer2": {
+              "srcMac": "00:50:79:66:68:01",
+              "dstMac": "FF:FF:FF:FF:FF:FF",
+              "etherType": "ARP",
+              "vlanId": 10
+            },
+            "layer3": {
+              "srcIp": "192.168.10.15",
+              "dstIp": "192.168.10.1",
+              "protocol": "ARP"
+            },
+            "layer4": {
+              "typeOrCode": "ARP Request (Type 1)",
+              "payloadSummary": "Who has 192.168.10.1? Tell 192.168.10.15"
+            },
+            "notes": "Untagged Ethernet II broadcast frame entering access port configured with accessVlan 10."
+          },
+          "deviceStates": [
+            {
+              "deviceId": "edge-sw",
+              "commands": [
+                {
+                  "command": "show mac address-table",
+                  "output": "          Mac Address Table\n-------------------------------------------\n\nVlan    Mac Address       Type        Ports\n----    -----------       --------    -----\n  10    0050.7966.6801    DYNAMIC     Fa0/1\nTotal Mac Addresses for this criterion: 1"
+                }
+              ]
+            }
+          ],
+          "challenge": {
+            "id": "quiz-l2-cam-learning",
+            "category": "Layer 2 Switching & Forwarding",
+            "question": "When an Ethernet switch receives a frame with an unknown unicast destination address, which forwarding behavior occurs across the active broadcast domain?",
+            "options": [
+              {
+                "id": "opt-1",
+                "text": "The switch drops the frame immediately to prevent broadcast radiation.",
+                "isCorrect": false,
+                "explanation": "Switches do not drop unknown unicast frames; doing so would break initial communication prior to destination ARP resolution."
+              },
+              {
+                "id": "opt-2",
+                "text": "The switch floods the frame out all ports within the source VLAN except the receiving ingress port.",
+                "isCorrect": true,
+                "explanation": "Correct. This behavior is known as Unknown Unicast Flooding and guarantees the intended station receives the frame and replies, allowing the switch to learn its MAC address."
+              },
+              {
+                "id": "opt-3",
+                "text": "The switch sends an ICMP Host Unreachable message back to the originating station.",
+                "isCorrect": false,
+                "explanation": "Switches operate primarily at Layer 2 and do not generate Layer 3 ICMP unreachable messages for switching lookups."
+              },
+              {
+                "id": "opt-4",
+                "text": "The switch strips the Layer 2 header and forwards the Layer 3 payload to the default gateway.",
+                "isCorrect": false,
+                "explanation": "Only routed or Layer 3 switch interfaces perform MAC header termination and routing lookups."
+              }
+            ],
+            "explanation": "Standard IEEE 802.1D bridging logic mandates that frames destined for unknown unicast MACs must be flooded out all ports belonging to the ingress VLAN, excluding the ingress port."
+          }
+        },
+        {
+          "step": 2,
+          "title": "Rogue MAC Inundation & Spoofed Probe Transmission",
+          "source": "pc-rogue",
+          "target": "edge-sw",
+          "packetLabel": "Spoofed SYN Probe",
+          "result": "delivered",
+          "vlanId": 10,
+          "explanation": "An unauthorized attacker connected to open port Fa0/2 injects synthetic TCP SYN packets with randomized source MAC (0050.79DE.AD01). Because port-security is absent, the switch accepts the packet, updates its MAC table, and allows the probe into the switching core.",
+          "pdu": {
+            "layer1": {
+              "interfacePath": "Eth0 -> Fa0/2",
+              "physicalStandard": "100BASE-TX",
+              "frameLengthBytes": 74,
+              "encapsulationType": "Ethernet II"
+            },
+            "layer2": {
+              "srcMac": "00:50:79:DE:AD:01",
+              "dstMac": "00:0C:CF:88:11:01",
+              "etherType": "IPv4",
+              "vlanId": 10
+            },
+            "layer3": {
+              "srcIp": "192.168.10.99",
+              "dstIp": "192.168.20.10",
+              "protocol": "TCP",
+              "ttl": 64
+            },
+            "layer4": {
+              "srcPort": 51234,
+              "dstPort": 80,
+              "flags": ["SYN"],
+              "payloadSummary": "TCP SYN connection attempt towards AAA server"
+            },
+            "layer7": {
+              "protocol": "HTTP",
+              "summary": "HTTP Connection Initializer",
+              "fields": {
+                "Method": "HEAD",
+                "Host": "192.168.20.10",
+                "User-Agent": "Nmap-Scripting-Engine/7.94"
+              }
+            },
+            "notes": "Unmitigated rogue frame enters switch fabric. Notice unauthenticated source MAC accepted."
+          },
+          "deviceStates": [
+            {
+              "deviceId": "edge-sw",
+              "commands": [
+                {
+                  "command": "show mac address-table",
+                  "output": "          Mac Address Table\n-------------------------------------------\n\nVlan    Mac Address       Type        Ports\n----    -----------       --------    -----\n  10    0050.7966.6801    DYNAMIC     Fa0/1\n  10    0050.79de.ad01    DYNAMIC     Fa0/2\nTotal Mac Addresses for this criterion: 2"
+                }
+              ]
+            }
+          ],
+          "challenge": {
+            "id": "quiz-cam-exhaustion-risk",
+            "category": "Network Security & Layer 2 Attacks",
+            "question": "What is the primary architectural danger of an unmitigated MAC Flooding (CAM Table Exhaustion) attack against an enterprise access switch?",
+            "options": [
+              {
+                "id": "opt-1",
+                "text": "The switch crashes permanently and requires physical ROM replacement.",
+                "isCorrect": false,
+                "explanation": "CAM exhaustion does not damage hardware ROM; it depletes dynamic TCAM table memory."
+              },
+              {
+                "id": "opt-2",
+                "text": "The switch fails-open, turning all unicast traffic into broadcasts (acting like a hub) and enabling passive eavesdropping.",
+                "isCorrect": true,
+                "explanation": "Correct. When CAM table space is exhausted, subsequent unicast frames cannot be indexed and must be flooded out all ports, allowing attackers to sniff sensitive inter-host conversations."
+              },
+              {
+                "id": "opt-3",
+                "text": "Spanning Tree Protocol automatically shuts down all trunk links across the entire building.",
+                "isCorrect": false,
+                "explanation": "STP prevents loops based on BPDU topology changes; CAM overflow alone does not alter link states unless BPDU guard or storm-control is triggered."
+              },
+              {
+                "id": "opt-4",
+                "text": "Routing protocols like OSPF and EIGRP instantly drop all adjacency timers.",
+                "isCorrect": false,
+                "explanation": "CAM table exhaustion primarily affects Layer 2 bridging tables on access switches, not L3 routing hello packets."
+              }
+            ],
+            "explanation": "Once a switch's CAM table fills up with bogus MAC addresses, it falls back to 'fail-open' flooding for all unknown unicast frames, enabling network-wide packet sniffing."
+          }
+        },
+        {
+          "step": 3,
+          "title": "802.1Q Encapsulation & Trunk Transit to Distribution Core",
+          "source": "edge-sw",
+          "target": "dist-sw",
+          "packetLabel": "802.1Q Tagged Frame [VLAN 10]",
+          "result": "delivered",
+          "affectedLinkId": "link-dist-edge",
+          "vlanId": 10,
+          "explanation": "The access switch pushes the rogue packet across the 1000BASE-SX fiber trunk link (Gi0/1 -> Gi1/0/24). An IEEE 802.1Q 4-byte header containing VLAN ID 10 is inserted between the Source MAC and EtherType fields.",
+          "pdu": {
+            "layer1": {
+              "interfacePath": "Gi0/1 -> Gi1/0/24",
+              "physicalStandard": "1000BASE-SX",
+              "frameLengthBytes": 78,
+              "encapsulationType": "IEEE 802.1Q Dot1Q Trunk"
+            },
+            "layer2": {
+              "srcMac": "00:50:79:DE:AD:01",
+              "dstMac": "00:0C:CF:88:11:01",
+              "etherType": "802.1Q",
+              "vlanId": 10
+            },
+            "layer3": {
+              "srcIp": "192.168.10.99",
+              "dstIp": "192.168.20.10",
+              "protocol": "TCP",
+              "ttl": 64
+            },
+            "layer4": {
+              "srcPort": 51234,
+              "dstPort": 80,
+              "flags": ["SYN"],
+              "payloadSummary": "802.1Q Encapsulated TCP SYN"
+            },
+            "notes": "4-byte IEEE 802.1Q tag inserted: TPID=0x8100, Priority=0, CFI=0, VID=10."
+          },
+          "challenge": {
+            "id": "quiz-dot1q-frame-format",
+            "category": "VLAN Segmentation & Trunking",
+            "question": "What is the standard EtherType/TPID value in an IEEE 802.1Q tagged Ethernet frame?",
+            "options": [
+              {
+                "id": "opt-1",
+                "text": "0x0800",
+                "isCorrect": false,
+                "explanation": "0x0800 identifies standard IPv4 payloads, not 802.1Q tagged frames."
+              },
+              {
+                "id": "opt-2",
+                "text": "0x8100",
+                "isCorrect": true,
+                "explanation": "Correct. 0x8100 is the Tag Protocol Identifier (TPID) that signals the presence of an IEEE 802.1Q tag control information field."
+              },
+              {
+                "id": "opt-3",
+                "text": "0x88CC",
+                "isCorrect": false,
+                "explanation": "0x88CC is allocated to the Link Layer Discovery Protocol (LLDP)."
+              },
+              {
+                "id": "opt-4",
+                "text": "0x888E",
+                "isCorrect": false,
+                "explanation": "0x888E is used by IEEE 802.1X EAPOL (Port-Based Network Access Control)."
+              }
+            ],
+            "explanation": "IEEE 802.1Q utilizes 0x8100 as its Tag Protocol Identifier (TPID) to inform receiving NICs and switch ASICs of the following 16-bit Tag Control Information (TCI)."
+          }
+        },
+        {
+          "step": 4,
+          "title": "Unrestricted Inter-VLAN Routing to Protected Server Farm",
+          "source": "dist-sw",
+          "target": "srv-radius",
+          "packetLabel": "Routed Ingress Packet",
+          "result": "delivered",
+          "affectedLinkId": "link-dist-srv",
+          "vlanId": 20,
+          "explanation": "Because no Inter-VLAN Access Control Lists (ACLs) or firewall barriers are enforced on SVI Vlan10, the multilayer switch routes the rogue packet directly into VLAN 20, delivering it to the enterprise RADIUS AAA server.",
+          "pdu": {
+            "layer1": {
+              "interfacePath": "Gi1/0/10 -> Eth0",
+              "physicalStandard": "1000BASE-T",
+              "frameLengthBytes": 74,
+              "encapsulationType": "Ethernet II"
+            },
+            "layer2": {
+              "srcMac": "00:0C:CF:88:11:02",
+              "dstMac": "00:50:79:66:68:02",
+              "etherType": "IPv4",
+              "vlanId": 20
+            },
+            "layer3": {
+              "srcIp": "192.168.10.99",
+              "dstIp": "192.168.20.10",
+              "protocol": "TCP",
+              "ttl": 63
+            },
+            "layer4": {
+              "srcPort": 51234,
+              "dstPort": 80,
+              "flags": ["SYN"],
+              "payloadSummary": "Routed TCP SYN Segment (TTL decremented by 1)"
+            },
+            "layer7": {
+              "protocol": "HTTP",
+              "summary": "Target port reached without access inspection",
+              "fields": {
+                "BreachStatus": "Lateral movement successful",
+                "PolicyViolation": "Unrestricted inter-VLAN routing"
+              }
+            },
+            "notes": "Multilayer switch decrements IP TTL from 64 to 63, rewrites Layer 2 MAC headers, and strips 802.1Q tag upon egress to access port."
+          }
+        }
+      ]
+    },
+    {
+      "id": "hardened",
+      "label": "Defense Track (Hardened)",
+      "badgeText": "POLICY: ENFORCED (HARDENED)",
+      "description": "Enterprise zero-trust hardening active: Cisco Port-Security (sticky MAC, violation shutdown) enabled on edge switchports, VACL/PACL perimeter filters active, and AAA 802.1X posture validation enforced.",
+      "deviceOverrides": [
+        {
+          "deviceId": "edge-sw",
+          "configs": [
+            {
+              "title": "show running-config interface FastEthernet0/2",
+              "content": "interface FastEthernet0/2\n description Guest-Drop-Jack\n switchport access vlan 10\n switchport mode access\n switchport port-security\n switchport port-security maximum 1\n switchport port-security violation shutdown\n switchport port-security mac-address sticky\n spanning-tree portfast\n spanning-tree bpduguard enable"
+            },
+            {
+              "title": "show port-security interface FastEthernet0/2",
+              "content": "Port Security              : Enabled\nPort Status                : Secure-up\nViolation Mode             : Shutdown\nAging Time                 : 0 mins\nSecureStatic Address Aging : Disabled\nMaximum MAC Addresses      : 1\nTotal MAC Addresses        : 0\nConfigured MAC Addresses   : 0\nSticky MAC Addresses       : 0\nSecurity Violation Count   : 0"
+            }
+          ],
+          "initialState": [
+            {
+              "command": "show port-security interface Fa0/1",
+              "output": "Port Security              : Enabled\nPort Status                : Secure-up\nViolation Mode             : Shutdown\nAging Time                 : 0 mins\nAging Type                 : Absolute\nSecureStatic Address Aging : Disabled\nMaximum MAC Addresses      : 1\nTotal MAC Addresses        : 0\nConfigured MAC Addresses   : 0\nSticky MAC Addresses       : 0\nLast Source Address:Vlan   : 0000.0000.0000:0\nSecurity Violation Count   : 0"
+            },
+            {
+              "command": "show port-security interface Fa0/2",
+              "output": "Port Security              : Enabled\nPort Status                : Secure-up\nViolation Mode             : Shutdown\nAging Time                 : 0 mins\nAging Type                 : Absolute\nSecureStatic Address Aging : Disabled\nMaximum MAC Addresses      : 1\nTotal MAC Addresses        : 0\nConfigured MAC Addresses   : 0\nSticky MAC Addresses       : 0\nLast Source Address:Vlan   : 0000.0000.0000:0\nSecurity Violation Count   : 0"
+            },
+            {
+              "command": "show mac address-table",
+              "output": "          Mac Address Table\n-------------------------------------------\n\nVlan    Mac Address       Type        Ports\n----    -----------       --------    -----\nTotal Mac Addresses for this criterion: 0"
+            },
+            {
+              "command": "show interfaces status",
+              "output": "Port      Name               Status       Vlan       Duplex  Speed Type\nGi0/1     Uplink-to-DistSW   connected    trunk      full    1000  1000BASE-SX\nFa0/1     Corp-Workstation   connected    10         full     100  100BASE-TX\nFa0/2     Guest-Drop-Jack    connected    10         full     100  100BASE-TX"
+            }
+          ]
+        },
+        {
+          "deviceId": "dist-sw",
+          "configs": [
+            {
+              "title": "show ip access-lists VLAN20_PROTECTION",
+              "content": "Extended IP access list VLAN20_PROTECTION\n    10 permit tcp 192.168.10.0 0.0.0.255 host 192.168.20.10 eq 1812 (hitcnt=34)\n    20 permit tcp 192.168.10.0 0.0.0.255 host 192.168.20.10 eq 1813 (hitcnt=12)\n    30 deny ip any host 192.168.20.10 log (hitcnt=0)\n    40 permit ip 192.168.20.0 0.0.0.255 any (hitcnt=412)"
+            }
+          ]
+        },
+        {
+          "deviceId": "edge-fw",
+          "configs": [
+            {
+              "title": "show service-policy inspect",
+              "content": "Global policy: \n  Service-policy: global_policy\n    Class-map: inspection_default\n      Inspect: dns preset_dns_map, packet 4210, drop 0, reset-drop 0\n      Inspect: http, packet 18240, drop 12, reset-drop 0\n      Inspect: icmp, packet 950, drop 0, reset-drop 0\n      Inspect: ip-options, packet 0, drop 0, reset-drop 0"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "title": "Authorized 802.1X Authentication & Sticky MAC Binding",
+          "source": "pc-corp",
+          "target": "edge-sw",
+          "packetLabel": "802.1X EAPOL-Start / Sticky MAC",
+          "result": "delivered",
+          "vlanId": 10,
+          "explanation": "Alice's workstation sends an EAPOL-Start frame. The switch authenticates Alice via 802.1X, records her hardware address (0050.7966.6801) as a 'STICKY' secure address on Fa0/1, and increments the active secure address counter to 1 of 1.",
+          "pdu": {
+            "layer1": {
+              "interfacePath": "FastEth0 -> Fa0/1",
+              "physicalStandard": "100BASE-TX",
+              "frameLengthBytes": 64,
+              "encapsulationType": "Ethernet II"
+            },
+            "layer2": {
+              "srcMac": "00:50:79:66:68:01",
+              "dstMac": "01:80:C2:00:00:03",
+              "etherType": "EAPOL",
+              "vlanId": 10
+            },
+            "layer3": {
+              "srcIp": "192.168.10.15",
+              "dstIp": "192.168.20.10",
+              "protocol": "UDP",
+              "ttl": 64
+            },
+            "layer4": {
+              "srcPort": 1812,
+              "dstPort": 1812,
+              "payloadSummary": "RADIUS EAP-Response Identity"
+            },
+            "layer7": {
+              "protocol": "RADIUS",
+              "summary": "Access-Request via 802.1X",
+              "fields": {
+                "NAS-Identifier": "Floor1-Access-SW",
+                "Called-Station-Id": "00-50-79-66-68-01:Floor1-VLAN10",
+                "User-Name": "alice@corp.enterprise.local",
+                "EAP-Type": "EAP-TLS (13)"
+              }
+            },
+            "notes": "Multicast PAE group address 01:80:C2:00:00:03 recognized by 802.1X authenticator."
+          },
+          "deviceStates": [
+            {
+              "deviceId": "edge-sw",
+              "commands": [
+                {
+                  "command": "show port-security interface Fa0/1",
+                  "output": "Port Security              : Enabled\nPort Status                : Secure-up\nViolation Mode             : Shutdown\nAging Time                 : 0 mins\nAging Type                 : Absolute\nSecureStatic Address Aging : Disabled\nMaximum MAC Addresses      : 1\nTotal MAC Addresses        : 1\nConfigured MAC Addresses   : 0\nSticky MAC Addresses       : 1\nLast Source Address:Vlan   : 0050.7966.6801:10\nSecurity Violation Count   : 0"
+                },
+                {
+                  "command": "show mac address-table",
+                  "output": "          Mac Address Table\n-------------------------------------------\n\nVlan    Mac Address       Type        Ports\n----    -----------       --------    -----\n  10    0050.7966.6801    STATIC      Fa0/1\nTotal Mac Addresses for this criterion: 1"
+                }
+              ]
+            }
+          ],
+          "challenge": {
+            "id": "quiz-sticky-mac-learning",
+            "category": "Cisco Port-Security Configuration",
+            "question": "What is the primary operational advantage of configuring 'switchport port-security mac-address sticky' on access switchports?",
+            "options": [
+              {
+                "id": "opt-1",
+                "text": "It encrypts Layer 2 payloads with AES-256 directly in hardware.",
+                "isCorrect": false,
+                "explanation": "Port-security regulates MAC admission; it does not provide payload encryption (which is handled by MACsec / 802.1AE)."
+              },
+              {
+                "id": "opt-2",
+                "text": "It dynamically learns the connected host's MAC and appends it to running-config as a static secure address, persisting across reboots when saved.",
+                "isCorrect": true,
+                "explanation": "Correct. Sticky MAC learning eliminates the administrative overhead of manually typing MAC addresses while permanently binding the learned hardware address to the port."
+              },
+              {
+                "id": "opt-3",
+                "text": "It disables Spanning Tree Protocol on that port to speed up link convergence.",
+                "isCorrect": false,
+                "explanation": "STP fast convergence is achieved via PortFast, not sticky MAC security."
+              },
+              {
+                "id": "opt-4",
+                "text": "It allows an unlimited number of MAC addresses to share the physical port simultaneously.",
+                "isCorrect": false,
+                "explanation": "Port-security restricts the quantity of allowed MAC addresses; sticky addresses adhere to the 'maximum' limit (typically 1)."
+              }
+            ],
+            "explanation": "Sticky MAC learning converts dynamically learned MAC addresses into secure MAC entries in the running configuration, avoiding manual administrative entry while enforcing strict per-port binding."
+          }
+        },
+        {
+          "step": 2,
+          "title": "Rogue MAC Injection -> Port-Security Violation & err-disable Trigger",
+          "source": "pc-rogue",
+          "target": "edge-sw",
+          "packetLabel": "Rogue Frame [DROPPED]",
+          "result": "dropped",
+          "affectedLinkId": "link-edge-pcrogue",
+          "newLinkStatus": "err-disabled",
+          "vlanId": 10,
+          "consoleLog": {
+            "deviceId": "edge-sw",
+            "message": "%PM-4-ERR_DISABLE: psecure-violation error detected on Fa0/2, putting Fa0/2 in err-disable state"
+          },
+          "explanation": "When the rogue laptop transmits a frame with unauthorized MAC (0050.79DE.AD01) on port Fa0/2, port-security triggers an immediate violation. The switch ASIC drops the frame, increments the violation counter, issues a critical syslog message, and places FastEthernet0/2 into the err-disabled state.",
+          "pdu": {
+            "layer1": {
+              "interfacePath": "Eth0 -> Fa0/2",
+              "physicalStandard": "100BASE-TX",
+              "frameLengthBytes": 74,
+              "encapsulationType": "Ethernet II"
+            },
+            "layer2": {
+              "srcMac": "00:50:79:DE:AD:01 (VIOLATION)",
+              "dstMac": "00:0C:CF:88:11:01",
+              "etherType": "IPv4",
+              "vlanId": 10
+            },
+            "layer3": {
+              "srcIp": "192.168.10.99",
+              "dstIp": "192.168.20.10",
+              "protocol": "TCP",
+              "ttl": 64
+            },
+            "layer4": {
+              "srcPort": 51234,
+              "dstPort": 22,
+              "flags": ["SYN"],
+              "payloadSummary": "Blocked SSH SYN probe"
+            },
+            "layer7": {
+              "protocol": "SSH",
+              "summary": "Encrypted tunnel initiation blocked by hardware policy",
+              "fields": {
+                "ViolationType": "PSECURE-VIOLATION",
+                "ActionEnforced": "ERR-DISABLE PORT SHUTDOWN",
+                "MitigationEngine": "Cisco Catalyst Hardware ASIC"
+              }
+            },
+            "notes": "Packet dropped at ingress ASIC. Link transition to err-disabled initiated."
+          },
+          "deviceStates": [
+            {
+              "deviceId": "edge-sw",
+              "commands": [
+                {
+                  "command": "show port-security interface Fa0/2",
+                  "output": "Port Security              : Enabled\nPort Status                : Secure-shutdown\nViolation Mode             : Shutdown\nAging Time                 : 0 mins\nAging Type                 : Absolute\nSecureStatic Address Aging : Disabled\nMaximum MAC Addresses      : 1\nTotal MAC Addresses        : 0\nConfigured MAC Addresses   : 0\nSticky MAC Addresses       : 0\nLast Source Address:Vlan   : 0050.79de.ad01:10\nSecurity Violation Count   : 1"
+                },
+                {
+                  "command": "show interfaces status",
+                  "output": "Port      Name               Status       Vlan       Duplex  Speed Type\nGi0/1     Uplink-to-DistSW   connected    trunk      full    1000  1000BASE-SX\nFa0/1     Corp-Workstation   connected    10         full     100  100BASE-TX\nFa0/2     Guest-Drop-Jack    err-disabled 10         auto    auto  100BASE-TX"
+                }
+              ]
+            }
+          ],
+          "challenge": {
+            "id": "quiz-violation-modes",
+            "category": "Cisco IOS Port Security Violation Modes",
+            "question": "Which Cisco Port-Security violation mode drops offending frames, increments the violation counter, and generates a syslog message WITHOUT disabling the physical switchport?",
+            "options": [
+              {
+                "id": "opt-1",
+                "text": "Shutdown",
+                "isCorrect": false,
+                "explanation": "Shutdown mode drops frames, logs syslog, and forces the switchport into an err-disabled shutdown state."
+              },
+              {
+                "id": "opt-2",
+                "text": "Protect",
+                "isCorrect": false,
+                "explanation": "Protect mode quietly drops violating frames but does NOT increment the violation counter or generate syslog alarms."
+              },
+              {
+                "id": "opt-3",
+                "text": "Restrict",
+                "isCorrect": true,
+                "explanation": "Correct. Restrict mode drops frames with unauthorized MACs, increments the violation counter, and sends an SNMP trap and syslog message while keeping the interface active."
+              },
+              {
+                "id": "opt-4",
+                "text": "Monitor",
+                "isCorrect": false,
+                "explanation": "'Monitor' is not a valid Cisco IOS port-security violation keyword (valid modes are protect, restrict, and shutdown)."
+              }
+            ],
+            "explanation": "Cisco IOS provides three violation modes: Protect (silent drop), Restrict (drop + syslog/SNMP trap + counter increment), and Shutdown (drop + syslog/SNMP trap + err-disable)."
+          }
+        },
+        {
+          "step": 3,
+          "title": "Perimeter Firewall Stateful Packet Inspection & Policy Drop",
+          "source": "core-rtr",
+          "target": "edge-fw",
+          "packetLabel": "Stateful Inspection Drop",
+          "result": "dropped",
+          "affectedLinkId": "link-fw-rtr",
+          "consoleLog": {
+            "deviceId": "edge-fw",
+            "message": "%ASA-4-106023: Deny tcp src outside:203.0.113.55/49152 dst inside:192.168.20.10/22 by access-group OUTSIDE_IN [0x0, 0x0]"
+          },
+          "explanation": "An unauthorized inbound connection attempt from an external WAN peer (203.0.113.55) targeting internal server assets (192.168.20.10:22) is inspected by the Cisco ASA Firewall. With no matching permit ACE or existing connection entry in the state table, the ASA drops the packet and emits syslog 106023.",
+          "pdu": {
+            "layer1": {
+              "interfacePath": "Serial0/1/0 -> Gi0/1",
+              "physicalStandard": "Serial-V35",
+              "frameLengthBytes": 68,
+              "encapsulationType": "Cisco HDLC"
+            },
+            "layer2": {
+              "srcMac": "00:00:0C:07:AC:01",
+              "dstMac": "00:00:0C:07:AC:02",
+              "etherType": "IPv4"
+            },
+            "layer3": {
+              "srcIp": "203.0.113.55",
+              "dstIp": "192.168.20.10",
+              "protocol": "TCP",
+              "ttl": 52
+            },
+            "layer4": {
+              "srcPort": 49152,
+              "dstPort": 22,
+              "flags": ["SYN"],
+              "payloadSummary": "Inbound SSH connection attempt"
+            },
+            "layer7": {
+              "protocol": "SSH",
+              "summary": "Blocked by perimeter access-list OUTSIDE_IN",
+              "fields": {
+                "FirewallRule": "access-list OUTSIDE_IN line 2 deny ip any any",
+                "DropReason": "Implicit deny - no established connection state"
+              }
+            },
+            "notes": "Stateful packet inspection engine verifies TCP flags and connection tables before permitting packets across security boundaries."
+          },
+          "deviceStates": [
+            {
+              "deviceId": "edge-fw",
+              "commands": [
+                {
+                  "command": "show access-list OUTSIDE_IN",
+                  "output": "access-list OUTSIDE_IN; 2 elements; name hash: 0x5a1f2b\n  access-list OUTSIDE_IN line 1 extended permit tcp any host 10.0.0.10 eq https (hitcnt=142)\n  access-list OUTSIDE_IN line 2 extended deny ip any any log (hitcnt=893)"
+                }
+              ]
+            }
+          ],
+          "challenge": {
+            "id": "quiz-firewall-stateful-inspection",
+            "category": "Stateful Inspection vs Stateless ACLs",
+            "question": "How does a stateful inspection firewall (such as a Cisco ASA) evaluate return traffic from an outbound session initiated by an internal client?",
+            "options": [
+              {
+                "id": "opt-1",
+                "text": "An explicit inbound permit access-list rule must be manually configured for every client source port.",
+                "isCorrect": false,
+                "explanation": "Manual inbound rules are unnecessary in stateful firewalls because session states are tracked automatically."
+              },
+              {
+                "id": "opt-2",
+                "text": "The firewall matches returning packets against its dynamic state table (fast path) and automatically permits them without needing explicit inbound ACL entries.",
+                "isCorrect": true,
+                "explanation": "Correct. Stateful inspection automatically creates dynamic translation and connection table entries for egressing sessions, enabling legitimate bidirectional exchange while denying unsolicited inbound probes."
+              },
+              {
+                "id": "opt-3",
+                "text": "The firewall broadcasts an ARP inquiry to the Internet gateway to verify the return packet.",
+                "isCorrect": false,
+                "explanation": "ARP is a local broadcast protocol that does not cross routed WAN/Internet gateways."
+              },
+              {
+                "id": "opt-4",
+                "text": "The firewall strips TCP flags and downgrades the session to UDP.",
+                "isCorrect": false,
+                "explanation": "Firewalls never convert transport-layer protocols between TCP and UDP."
+              }
+            ],
+            "explanation": "Stateful firewalls dynamically track TCP three-way handshakes, sequence numbers, and UDP pseudo-sessions in an internal state table, automatically allowing return traffic belonging to established outbound sessions."
+          }
+        }
+      ]
+    }
+  ]
+}

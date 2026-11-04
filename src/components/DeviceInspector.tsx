@@ -1,10 +1,11 @@
 import React, { useState, useMemo } from 'react';
 import { NetworkDevice, SimulationStep, NetworkLink, DeviceCommandOutput } from '../types';
-import { Terminal, Cpu, Info, Layers, Activity, FileText } from 'lucide-react';
+import { Terminal, Cpu, Info, Layers, Activity, FileText, Database } from 'lucide-react';
 import { SupportedLanguage, translations } from '../i18n/translations';
 import { PduInspector } from './PduInspector';
+import { ForwardingTablesView } from './ForwardingTablesView';
 
-export type DeviceInspectorTab = 'config' | 'operational' | 'syslog' | 'pdu' | 'cli';
+export type DeviceInspectorTab = 'config' | 'operational' | 'syslog' | 'pdu' | 'cli' | 'tables';
 
 export interface DeviceInspectorProps {
   device: NetworkDevice | null;
@@ -18,6 +19,8 @@ export interface DeviceInspectorProps {
   links?: NetworkLink[];
   operationalState?: DeviceCommandOutput[];
   operationalStates?: Record<string, DeviceCommandOutput[]>;
+  steps?: SimulationStep[];
+  scenarioId?: string;
 }
 
 export const DeviceInspector: React.FC<DeviceInspectorProps> = ({
@@ -31,17 +34,25 @@ export const DeviceInspector: React.FC<DeviceInspectorProps> = ({
   devices = [],
   links = [],
   operationalState = [],
-  operationalStates = {}
+  operationalStates = {},
+  steps = [],
+  scenarioId
 }) => {
   const t = translations[language] || translations.en;
   const [internalTab, setInternalTab] = useState<DeviceInspectorTab>('config');
   const [selectedCmdIndex, setSelectedCmdIndex] = useState<number>(0);
 
-  // Normalize controlled tab (e.g. legacy 'cli' maps to 'config')
+  // Normalize controlled tab (e.g. legacy 'cli' maps to 'config', 'fib' maps to 'tables')
   const normalizedTab: DeviceInspectorTab = useMemo(() => {
     if (!controlledTab) return internalTab;
     if (controlledTab === 'cli') return 'config';
-    if (controlledTab === 'operational' || controlledTab === 'syslog' || controlledTab === 'pdu' || controlledTab === 'config') {
+    if (controlledTab === 'tables' || controlledTab === 'fib') return 'tables';
+    if (
+      controlledTab === 'operational' ||
+      controlledTab === 'syslog' ||
+      controlledTab === 'pdu' ||
+      controlledTab === 'config'
+    ) {
       return controlledTab as DeviceInspectorTab;
     }
     return 'config';
@@ -103,7 +114,7 @@ export const DeviceInspector: React.FC<DeviceInspectorProps> = ({
 
   return (
     <aside
-      className="rnlv-inspector-pane w-full lg:w-[420px] xl:w-[480px] shrink-0"
+      className="rnlv-inspector-pane w-full lg:w-[540px] xl:w-[580px] 2xl:w-[680px] shrink-0"
       data-testid="device-inspector"
       style={width ? { width: `${width}px` } : undefined}
     >
@@ -177,11 +188,32 @@ export const DeviceInspector: React.FC<DeviceInspectorProps> = ({
               </span>
             )}
           </button>
+
+          {/* Tab 5: FIB / State Tables */}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={normalizedTab === 'tables'}
+            className={`rnlv-inspector-tab-btn ${normalizedTab === 'tables' ? 'active' : ''}`}
+            onClick={() => handleTabChange('tables')}
+            data-testid="tab-tables"
+            title={t.tabTables || 'FIB / State Tables'}
+          >
+            <Database size={14} />
+            <span>{t.tabTables || 'Tables'}</span>
+            {device?.tables && (
+              <span className="rnlv-tab-counter-badge" data-testid="tables-count-badge">
+                {(device.tables.macTable?.length || 0) +
+                  (device.tables.routingTable?.length || 0) +
+                  (device.tables.arpTable?.length || 0)}
+              </span>
+            )}
+          </button>
         </div>
 
         {/* Subtitle / Type Indicator */}
         {device && (
-          <span className="rnlv-sim-badge" data-testid="selected-device-type">
+          <span className="rnlv-sim-badge shrink-0" data-testid="selected-device-type">
             {device.type.toUpperCase()}
           </span>
         )}
@@ -195,6 +227,8 @@ export const DeviceInspector: React.FC<DeviceInspectorProps> = ({
             devices={devices}
             links={links}
             language={language}
+            steps={steps}
+            scenarioId={scenarioId}
           />
         ) : !device ? (
           /* Empty Device Selection State */
@@ -338,6 +372,15 @@ export const DeviceInspector: React.FC<DeviceInspectorProps> = ({
                   </div>
                 )}
               </div>
+            )}
+
+            {/* TAB 4: FORWARDING TABLES (FIB / MAC / ARP) */}
+            {normalizedTab === 'tables' && (
+              <ForwardingTablesView
+                device={device}
+                activeStep={activeStep}
+                language={language}
+              />
             )}
           </>
         )}

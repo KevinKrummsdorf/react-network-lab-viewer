@@ -11,6 +11,8 @@ export * from './components/ErrorDisplay';
 export * from './components/PduInspector';
 export * from './utils/pduSynthesizer';
 export * from './components/VlanLegendOverlay';
+export * from './components/ForwardingTablesView';
 export * from './components/NetworkLabPlayer';
+export * from './utils/pcapExporter';
 
 import './theme/theme.css';
