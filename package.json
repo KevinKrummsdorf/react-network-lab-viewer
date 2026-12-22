@@ -1,6 +1,6 @@
 {
   "name": "react-network-lab-viewer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Interactive Cisco Packet Tracer topology simulator and PDU inspector for React",
   "license": "MIT",
   "type": "module",
