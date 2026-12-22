@@ -3,7 +3,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import React from 'react';
 import { PduInspector } from '../components/PduInspector';
 import { NetworkLabPlayer } from '../components/NetworkLabPlayer';
-import { PduDetails, LabScenarioData, SimulationStep } from '../types';
+import { PduDetails, SimulationStep } from '../types';
 import { campusScenario } from '../../dev/mockData';
 
 describe('PduInspector Component Unit Tests', () => {

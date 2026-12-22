@@ -217,7 +217,7 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
     }
   };
 
-  const handlePacketClick = useCallback((_step?: unknown) => {
+  const handlePacketClick = useCallback(() => {
     setInspectorTab('pdu');
     setInspectorWidth((prev) => Math.max(prev, 580));
   }, []);
@@ -232,15 +232,7 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
     }
   };
 
-  if (!parseResult.success) {
-    return (
-      <div className={`rnlv-root ${className}`} data-theme={theme} data-testid="rnlv-root">
-        <ErrorDisplay error={parseResult.error} language={language} />
-      </div>
-    );
-  }
-
-  const labData = parseResult.data;
+  const labData = parseResult.success ? parseResult.data : null;
 
   // Active Variant and Timeline Resolver
   const activeVariantObj = useMemo(() => {
@@ -401,6 +393,14 @@ export const NetworkLabPlayer: React.FC<NetworkLabPlayerProps> = ({
     setZoom(1.0);
     setPan({ x: 0, y: 0 });
   }, []);
+
+  if (!parseResult.success || !labData) {
+    return (
+      <div className={`rnlv-root ${className}`} data-theme={theme} data-testid="rnlv-root">
+        <ErrorDisplay error={parseResult.success ? '' : parseResult.error} language={language} />
+      </div>
+    );
+  }
 
   return (
     <div

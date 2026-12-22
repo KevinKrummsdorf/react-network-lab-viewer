@@ -3,7 +3,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import React from 'react';
 import { DeviceInspector } from '../components/DeviceInspector';
 import { NetworkLabPlayer } from '../components/NetworkLabPlayer';
-import { NetworkDevice, DeviceCommandOutput } from '../types';
+import { NetworkDevice } from '../types';
 import { campusScenario } from '../../dev/mockData';
 
 describe('DeviceInspector Unit Tests', () => {
