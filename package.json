@@ -2,7 +2,12 @@
   "name": "react-network-lab-viewer",
   "version": "1.0.0",
   "description": "Interactive Cisco Packet Tracer topology simulator and PDU inspector for React",
+  "license": "MIT",
   "type": "module",
+  "sideEffects": [
+    "**/*.css",
+    "*.css"
+  ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.es.js",
   "types": "./dist/index.d.ts",
@@ -17,15 +22,33 @@
         "default": "./dist/index.cjs"
       }
     },
+    "./core": {
+      "import": {
+        "types": "./dist/core.d.ts",
+        "default": "./dist/core.es.js"
+      },
+      "require": {
+        "types": "./dist/core.d.cts",
+        "default": "./dist/core.cjs"
+      }
+    },
     "./style.css": "./dist/style.css",
     "./dist/style.css": "./dist/style.css",
     "./schema.json": "./labScenario.schema.json"
+  },
+  "typesVersions": {
+    "*": {
+      "core": [
+        "./dist/core.d.ts"
+      ]
+    }
   },
   "files": [
     "dist",
     "labScenario.schema.json",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "THIRD_PARTY_NOTICES"
   ],
   "scripts": {
     "dev": "vite",
@@ -35,14 +58,13 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "check:publint": "publint",
-    "check:attw": "attw --pack . --exclude-entrypoints ./style.css ./dist/style.css ./schema.json"
+    "check:attw": "attw --pack . --exclude-entrypoints ./style.css ./dist/style.css ./schema.json",
+    "check:bundle": "node scripts/verify-bundle.mjs",
+    "prepublishOnly": "npm run lint && npm run typecheck && npm run test && npm run build && npm run check:bundle"
   },
   "peerDependencies": {
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
-  },
-  "dependencies": {
-    "lucide-react": "^0.475.0"
+    "react": "^18.0.0 || ^19.0.0",
+    "react-dom": "^18.0.0 || ^19.0.0"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.6",
@@ -59,6 +81,7 @@
     "eslint-plugin-react-hooks": "^5.2.0",
     "globals": "^17.15.1",
     "jsdom": "^26.0.0",
+    "lucide-react": "^0.475.0",
     "publint": "^0.3.25",
     "typescript": "^5.7.3",
     "typescript-eslint": "^8.77.0",

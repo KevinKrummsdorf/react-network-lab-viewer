@@ -27,19 +27,31 @@ export default defineConfig(({ command }) => {
         include: ['src'],
         afterBuild: () => {
           copyFileSync('dist/index.d.ts', 'dist/index.d.cts');
+          copyFileSync('dist/core.d.ts', 'dist/core.d.cts');
         },
       }),
     ],
     build: {
       lib: {
-        entry: 'src/index.ts',
-        name: 'ReactNetworkLabViewer',
+        entry: {
+          index: 'src/index.ts',
+          core: 'src/core.ts',
+        },
         formats: ['es', 'cjs'],
-        fileName: (format) => (format === 'cjs' ? 'index.cjs' : 'index.es.js'),
+        fileName: (format, entryName) =>
+          format === 'cjs' ? `${entryName}.cjs` : `${entryName}.es.js`,
       },
       rollupOptions: {
-        external: ['react', 'react-dom'],
+        external: [
+          'react',
+          'react-dom',
+          'react/jsx-runtime',
+          'react/jsx-dev-runtime',
+          /^react\/.*/,
+          /^react-dom\/.*/,
+        ],
         output: {
+          banner: (chunk) => (chunk.isEntry && chunk.name === 'index' ? '"use client";' : ''),
           globals: {
             react: 'React',
             'react-dom': 'ReactDOM',
