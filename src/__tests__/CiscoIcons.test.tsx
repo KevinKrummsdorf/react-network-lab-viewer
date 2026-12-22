@@ -10,7 +10,7 @@ import {
   CiscoFirewall
 } from '../components/icons/cisco';
 
-describe('Authentic Cisco SVG Icons', () => {
+describe('Cisco-Style SVG Icons', () => {
   it('renders CiscoRouter correctly', () => {
     const { container } = render(<CiscoRouter />);
     const svg = container.querySelector('svg.cisco-router');
