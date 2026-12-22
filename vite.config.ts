@@ -38,8 +38,16 @@ export default defineConfig(({ command }) => {
         fileName: (format) => (format === 'cjs' ? 'index.cjs' : 'index.es.js'),
       },
       rollupOptions: {
-        external: ['react', 'react-dom'],
+        external: [
+          'react',
+          'react-dom',
+          'react/jsx-runtime',
+          'react/jsx-dev-runtime',
+          /^react\/.*/,
+          /^react-dom\/.*/,
+        ],
         output: {
+          banner: '"use client";',
           globals: {
             react: 'React',
             'react-dom': 'ReactDOM',
