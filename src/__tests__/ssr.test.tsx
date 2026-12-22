@@ -11,6 +11,7 @@ import {
   parseLabScenario,
   type LabScenarioData
 } from '../index';
+import * as core from '../core';
 
 const validScenario: LabScenarioData = {
   id: 'ssr-smoke-lab',
@@ -138,14 +139,59 @@ describe('Node SSR compatibility and packaging metadata', () => {
     expect(() => downloadPcapBlob(blob, 'ssr-test.pcap')).not.toThrow();
   });
 
+  it('exposes React-free helpers from the /core entry and works in Node', () => {
+    expect(typeof core.parseLabScenario).toBe('function');
+    expect(typeof core.ipMatchesPrefix).toBe('function');
+    expect(typeof core.evaluateLpmRoute).toBe('function');
+    expect(typeof core.resolveStepPdu).toBe('function');
+    expect(typeof core.generatePcapBinary).toBe('function');
+    expect(typeof core.createPcapBlob).toBe('function');
+    expect(typeof core.downloadPcapBlob).toBe('function');
+    expect(typeof core.exportScenarioPcap).toBe('function');
+    expect('NetworkLabPlayer' in core).toBe(false);
+
+    const parsed = core.parseLabScenario(JSON.stringify(validScenario));
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+
+    const routes = parsed.data.devices[0].tables?.routingTable ?? [];
+    expect(core.evaluateLpmRoute('192.168.10.42', routes)?.prefix).toBe('192.168.10.0/24');
+
+    const step = parsed.data.variants?.[0].steps[0];
+    expect(step).toBeDefined();
+    const pdu = core.resolveStepPdu(step!, parsed.data.devices, parsed.data.links);
+    expect(pdu.layer3?.srcIp).toBeDefined();
+
+    const pcap = core.generatePcapBinary([step!], parsed.data.devices, parsed.data.links);
+    expect(pcap).toBeInstanceOf(Uint8Array);
+    expect(pcap.byteLength).toBeGreaterThan(24);
+  });
+
   it('declares Next.js-compatible package metadata in package.json', () => {
     const pkgPath = resolve(process.cwd(), 'package.json');
     const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as {
+      exports?: Record<string, unknown>;
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
       peerDependencies?: Record<string, string>;
       sideEffects?: unknown;
       files?: string[];
       scripts?: Record<string, string>;
     };
+
+    expect(pkg.exports?.['./core']).toEqual({
+      import: {
+        types: './dist/core.d.ts',
+        default: './dist/core.es.js'
+      },
+      require: {
+        types: './dist/core.d.cts',
+        default: './dist/core.cjs'
+      }
+    });
+
+    expect(pkg.dependencies?.['lucide-react']).toBeUndefined();
+    expect(pkg.devDependencies?.['lucide-react']).toBeDefined();
 
     expect(pkg.peerDependencies?.react).toContain('18');
     expect(pkg.peerDependencies?.react).toContain('19');
@@ -156,8 +202,19 @@ describe('Node SSR compatibility and packaging metadata', () => {
     expect(pkg.sideEffects).toEqual(expect.arrayContaining(['**/*.css', '*.css']));
 
     expect(pkg.files).toEqual(
-      expect.arrayContaining(['dist', 'labScenario.schema.json', 'README.md', 'LICENSE'])
+      expect.arrayContaining([
+        'dist',
+        'labScenario.schema.json',
+        'README.md',
+        'LICENSE',
+        'THIRD_PARTY_NOTICES'
+      ])
     );
+
+    const noticesPath = resolve(process.cwd(), 'THIRD_PARTY_NOTICES');
+    const notices = readFileSync(noticesPath, 'utf8');
+    expect(notices).toContain('lucide-react');
+    expect(notices).toContain('ISC License');
 
     const prepublish = pkg.scripts?.prepublishOnly ?? '';
     expect(prepublish).toContain('lint');
