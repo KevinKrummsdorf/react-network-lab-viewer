@@ -1,0 +1,718 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/react-network-lab-viewer/react-network-lab-viewer/blob/main/labScenario.schema.json",
+  "title": "LabScenarioData",
+  "description": "JSON Schema for react-network-lab-viewer network topology and packet simulation scenarios.",
+  "type": "object",
+  "required": ["id", "title", "devices", "links"],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "id": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "title": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "description": {
+      "type": "string"
+    },
+    "downloadUrl": {
+      "type": "string"
+    },
+    "devices": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/NetworkDevice"
+      }
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/NetworkLink"
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SimulationStep"
+      }
+    },
+    "variants": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ScenarioVariant"
+      }
+    },
+    "defaultVariant": {
+      "$ref": "#/$defs/SimulationVariantMode"
+    },
+    "vlans": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/VlanDefinition"
+      }
+    }
+  },
+  "patternProperties": {
+    "^_": {}
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "ipv4": {
+      "type": "string",
+      "pattern": "^(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)$"
+    },
+    "ipv4Cidr": {
+      "type": "string",
+      "pattern": "^(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)/(3[0-2]|[12]?\\d)$"
+    },
+    "macAddress": {
+      "type": "string",
+      "pattern": "^(([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}|([0-9a-fA-F]{2}-){5}[0-9a-fA-F]{2}|([0-9a-fA-F]{4}\\.){2}[0-9a-fA-F]{4})$"
+    },
+    "DeviceType": {
+      "type": "string",
+      "enum": ["router", "switch", "multilayer-switch", "pc", "server", "firewall"]
+    },
+    "CableType": {
+      "type": "string",
+      "enum": ["copper-straight", "copper-crossover", "fiber", "serial", "console"]
+    },
+    "LinkStatus": {
+      "type": "string",
+      "enum": ["up", "down", "err-disabled", "negotiating"]
+    },
+    "PortMode": {
+      "type": "string",
+      "enum": ["access", "trunk", "routed"]
+    },
+    "SimulationVariantMode": {
+      "type": "string",
+      "enum": ["vulnerable", "hardened"]
+    },
+    "DeviceConfig": {
+      "type": "object",
+      "required": ["title", "content"],
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "DeviceCommandOutput": {
+      "type": "object",
+      "required": ["command", "output"],
+      "properties": {
+        "command": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "output": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "DeviceStepState": {
+      "type": "object",
+      "required": ["deviceId", "commands"],
+      "properties": {
+        "deviceId": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "commands": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DeviceCommandOutput"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "MacTableEntry": {
+      "type": "object",
+      "required": ["vlan", "macAddress", "type", "port"],
+      "properties": {
+        "vlan": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4094
+        },
+        "macAddress": {
+          "$ref": "#/$defs/macAddress"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["DYNAMIC", "STATIC", "STICKY"]
+        },
+        "port": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "ageSeconds": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "RoutingTableEntry": {
+      "type": "object",
+      "required": ["prefix", "protocol", "interface"],
+      "properties": {
+        "prefix": {
+          "$ref": "#/$defs/ipv4Cidr"
+        },
+        "nextHop": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ipv4"
+            },
+            {
+              "type": "string",
+              "pattern": "^\\s*[Dd][Ii][Rr][Ee][Cc][Tt][Ll][Yy] [Cc][Oo][Nn][Nn][Ee][Cc][Tt][Ee][Dd]\\s*$"
+            }
+          ]
+        },
+        "protocol": {
+          "type": "string",
+          "enum": ["C", "S", "O", "B", "D", "L", "STATIC", "OSPF", "BGP", "CONNECTED"]
+        },
+        "metric": {
+          "type": "string"
+        },
+        "interface": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "isDefaultGateway": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ArpTableEntry": {
+      "type": "object",
+      "required": ["ipAddress", "macAddress", "interface", "state"],
+      "properties": {
+        "ipAddress": {
+          "$ref": "#/$defs/ipv4"
+        },
+        "macAddress": {
+          "type": "string"
+        },
+        "interface": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "state": {
+          "type": "string",
+          "enum": ["REACHABLE", "STALE", "STATIC", "INCOMPLETE"]
+        }
+      },
+      "if": {
+        "type": "object",
+        "required": ["state"],
+        "properties": {
+          "state": {
+            "const": "INCOMPLETE"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "macAddress": {
+            "type": "string"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "macAddress": {
+            "$ref": "#/$defs/macAddress"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "DeviceForwardingTables": {
+      "type": "object",
+      "properties": {
+        "macTable": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MacTableEntry"
+          }
+        },
+        "routingTable": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RoutingTableEntry"
+          }
+        },
+        "arpTable": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ArpTableEntry"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "NetworkDevice": {
+      "type": "object",
+      "required": ["id", "name", "type", "x", "y"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "name": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "type": {
+          "$ref": "#/$defs/DeviceType"
+        },
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "configs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DeviceConfig"
+          }
+        },
+        "initialState": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DeviceCommandOutput"
+          }
+        },
+        "tables": {
+          "$ref": "#/$defs/DeviceForwardingTables"
+        }
+      },
+      "additionalProperties": false
+    },
+    "VlanDefinition": {
+      "type": "object",
+      "required": ["id", "name", "color"],
+      "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4094
+        },
+        "name": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "color": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "subnet": {
+          "$ref": "#/$defs/ipv4Cidr"
+        },
+        "description": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "LinkVlanConfig": {
+      "type": "object",
+      "required": ["mode"],
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/PortMode"
+        },
+        "accessVlan": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4094
+        },
+        "allowedVlans": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4094
+          }
+        },
+        "nativeVlan": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4094
+        }
+      },
+      "additionalProperties": false
+    },
+    "NetworkLink": {
+      "type": "object",
+      "required": ["id", "source", "target", "cableType"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "source": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "target": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "sourcePort": {
+          "type": "string"
+        },
+        "targetPort": {
+          "type": "string"
+        },
+        "cableType": {
+          "$ref": "#/$defs/CableType"
+        },
+        "standard": {
+          "type": "string"
+        },
+        "speed": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/LinkStatus"
+        },
+        "vlanConfig": {
+          "$ref": "#/$defs/LinkVlanConfig"
+        },
+        "vlan": {
+          "$ref": "#/$defs/LinkVlanConfig"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Layer1Details": {
+      "type": "object",
+      "required": ["interfacePath", "physicalStandard"],
+      "properties": {
+        "interfacePath": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "physicalStandard": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "frameLengthBytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "encapsulationType": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Layer2Header": {
+      "type": "object",
+      "required": ["srcMac", "dstMac", "etherType"],
+      "properties": {
+        "srcMac": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "dstMac": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "etherType": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "vlanId": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4095
+        }
+      },
+      "additionalProperties": false
+    },
+    "Layer3Header": {
+      "type": "object",
+      "required": ["srcIp", "dstIp", "protocol"],
+      "properties": {
+        "srcIp": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "dstIp": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "protocol": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "ttl": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        }
+      },
+      "additionalProperties": false
+    },
+    "Layer4Header": {
+      "type": "object",
+      "properties": {
+        "srcPort": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "dstPort": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "flags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "typeOrCode": {
+          "type": "string"
+        },
+        "payloadSummary": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Layer7ApplicationData": {
+      "type": "object",
+      "required": ["protocol"],
+      "properties": {
+        "protocol": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "fields": {
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              { "type": "string" },
+              { "type": "number" },
+              { "type": "boolean" }
+            ]
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "PduDetails": {
+      "type": "object",
+      "properties": {
+        "layer1": {
+          "$ref": "#/$defs/Layer1Details"
+        },
+        "layer2": {
+          "$ref": "#/$defs/Layer2Header"
+        },
+        "layer3": {
+          "$ref": "#/$defs/Layer3Header"
+        },
+        "layer4": {
+          "$ref": "#/$defs/Layer4Header"
+        },
+        "layer7": {
+          "$ref": "#/$defs/Layer7ApplicationData"
+        },
+        "notes": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ChallengeOption": {
+      "type": "object",
+      "required": ["id", "text", "isCorrect", "explanation"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "text": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "isCorrect": {
+          "type": "boolean"
+        },
+        "explanation": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      },
+      "additionalProperties": false
+    },
+    "StepChallenge": {
+      "type": "object",
+      "required": ["category", "question", "options"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "category": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "question": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "options": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/$defs/ChallengeOption"
+          },
+          "contains": {
+            "type": "object",
+            "required": ["isCorrect"],
+            "properties": {
+              "isCorrect": {
+                "const": true
+              }
+            }
+          }
+        },
+        "explanation": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SimulationStep": {
+      "type": "object",
+      "required": ["step", "title", "source", "target", "packetLabel", "result", "explanation"],
+      "properties": {
+        "step": {
+          "type": "number"
+        },
+        "title": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "target": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "packetLabel": {
+          "type": "string"
+        },
+        "result": {
+          "type": "string",
+          "enum": ["delivered", "dropped"]
+        },
+        "explanation": {
+          "type": "string"
+        },
+        "affectedLinkId": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "newLinkStatus": {
+          "$ref": "#/$defs/LinkStatus"
+        },
+        "consoleLog": {
+          "type": "object",
+          "required": ["deviceId", "message"],
+          "properties": {
+            "deviceId": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "pdu": {
+          "$ref": "#/$defs/PduDetails"
+        },
+        "deviceStates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DeviceStepState"
+          }
+        },
+        "vlanId": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4095
+        },
+        "challenge": {
+          "$ref": "#/$defs/StepChallenge"
+        },
+        "matchedRoutePrefix": {
+          "$ref": "#/$defs/ipv4Cidr"
+        }
+      },
+      "additionalProperties": false
+    },
+    "DeviceOverride": {
+      "type": "object",
+      "required": ["deviceId"],
+      "properties": {
+        "deviceId": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "configs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DeviceConfig"
+          }
+        },
+        "initialState": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DeviceCommandOutput"
+          }
+        },
+        "tables": {
+          "$ref": "#/$defs/DeviceForwardingTables"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ScenarioVariant": {
+      "type": "object",
+      "required": ["id", "label", "steps"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/SimulationVariantMode"
+        },
+        "label": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "description": {
+          "type": "string"
+        },
+        "badgeText": {
+          "type": "string"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SimulationStep"
+          }
+        },
+        "deviceOverrides": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DeviceOverride"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

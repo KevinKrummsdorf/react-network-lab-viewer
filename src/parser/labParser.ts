@@ -23,6 +23,313 @@ const VALID_PORT_MODES: Set<PortMode> = new Set([
   'routed'
 ]);
 
+const VALID_LINK_STATUSES = new Set(['up', 'down', 'err-disabled', 'negotiating']);
+const VALID_STEP_RESULTS = new Set(['delivered', 'dropped']);
+
+const VALID_MAC_TABLE_TYPES = new Set(['DYNAMIC', 'STATIC', 'STICKY']);
+const VALID_ROUTING_PROTOCOLS = new Set([
+  'C',
+  'S',
+  'O',
+  'B',
+  'D',
+  'L',
+  'STATIC',
+  'OSPF',
+  'BGP',
+  'CONNECTED'
+]);
+const VALID_ARP_STATES = new Set(['REACHABLE', 'STALE', 'STATIC', 'INCOMPLETE']);
+
+const IPV4_PATTERN =
+  /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
+
+const IPV4_CIDR_PATTERN =
+  /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\/(3[0-2]|[12]?\d)$/;
+
+const MAC_ADDRESS_PATTERN =
+  /^(([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}|([0-9a-fA-F]{2}-){5}[0-9a-fA-F]{2}|([0-9a-fA-F]{4}\.){2}[0-9a-fA-F]{4})$/;
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isValidIpv4(value: string): boolean {
+  return IPV4_PATTERN.test(value);
+}
+
+function isValidIpv4Cidr(value: string): boolean {
+  return IPV4_CIDR_PATTERN.test(value);
+}
+
+function isValidMacAddress(value: string): boolean {
+  return MAC_ADDRESS_PATTERN.test(value);
+}
+
+function validateDeviceConfigs(
+  configs: unknown,
+  basePath: string
+): { success: true } | { success: false; error: string } {
+  if (!Array.isArray(configs)) {
+    return { success: false, error: `${basePath}: must be an array` };
+  }
+  for (let j = 0; j < configs.length; j++) {
+    const item = configs[j];
+    const itemPath = `${basePath}[${j}]`;
+    if (!isPlainObject(item)) {
+      return { success: false, error: `${itemPath}: must be an object` };
+    }
+    if (typeof item.title !== 'string') {
+      return { success: false, error: `${itemPath}.title: must be a string` };
+    }
+    if (typeof item.content !== 'string') {
+      return { success: false, error: `${itemPath}.content: must be a string` };
+    }
+  }
+  return { success: true };
+}
+
+function validateCommandOutputs(
+  commands: unknown,
+  basePath: string
+): { success: true } | { success: false; error: string } {
+  if (!Array.isArray(commands)) {
+    return { success: false, error: `${basePath}: must be an array` };
+  }
+  for (let j = 0; j < commands.length; j++) {
+    const cmd = commands[j];
+    const itemPath = `${basePath}[${j}]`;
+    if (!isPlainObject(cmd)) {
+      return { success: false, error: `${itemPath}: must be an object` };
+    }
+    if (typeof cmd.command !== 'string' || !cmd.command.trim()) {
+      return { success: false, error: `${itemPath}.command: must be a non-empty string` };
+    }
+    if (typeof cmd.output !== 'string') {
+      return { success: false, error: `${itemPath}.output: must be a string` };
+    }
+  }
+  return { success: true };
+}
+
+function validateChallenge(
+  challenge: unknown,
+  basePath: string
+): { success: true } | { success: false; error: string } {
+  if (!isPlainObject(challenge)) {
+    return { success: false, error: `${basePath}: must be an object` };
+  }
+
+  if (challenge.id !== undefined && (typeof challenge.id !== 'string' || !challenge.id.trim())) {
+    return { success: false, error: `${basePath}.id: must be a non-empty string` };
+  }
+
+  if (typeof challenge.category !== 'string' || !challenge.category.trim()) {
+    return { success: false, error: `${basePath}.category: must be a non-empty string` };
+  }
+
+  if (typeof challenge.question !== 'string' || !challenge.question.trim()) {
+    return { success: false, error: `${basePath}.question: must be a non-empty string` };
+  }
+
+  if (challenge.explanation !== undefined && typeof challenge.explanation !== 'string') {
+    return { success: false, error: `${basePath}.explanation: must be a string` };
+  }
+
+  if (!Array.isArray(challenge.options)) {
+    return { success: false, error: `${basePath}.options: must be an array` };
+  }
+
+  if (challenge.options.length < 2) {
+    return { success: false, error: `${basePath}.options: must contain at least 2 options` };
+  }
+
+  const optionIdSet = new Set<string>();
+  let hasCorrectOption = false;
+
+  for (let k = 0; k < challenge.options.length; k++) {
+    const opt = challenge.options[k];
+    const optPath = `${basePath}.options[${k}]`;
+
+    if (!isPlainObject(opt)) {
+      return { success: false, error: `${optPath}: must be an object` };
+    }
+
+    if (typeof opt.id !== 'string' || !opt.id.trim()) {
+      return { success: false, error: `${optPath}.id: must be a non-empty string` };
+    }
+
+    if (optionIdSet.has(opt.id)) {
+      return { success: false, error: `${optPath}.id: duplicate option id "${opt.id}"` };
+    }
+    optionIdSet.add(opt.id);
+
+    if (typeof opt.text !== 'string' || !opt.text.trim()) {
+      return { success: false, error: `${optPath}.text: must be a non-empty string` };
+    }
+
+    if (typeof opt.isCorrect !== 'boolean') {
+      return { success: false, error: `${optPath}.isCorrect: must be a boolean` };
+    }
+
+    if (opt.isCorrect === true) {
+      hasCorrectOption = true;
+    }
+
+    if (typeof opt.explanation !== 'string' || !opt.explanation.trim()) {
+      return { success: false, error: `${optPath}.explanation: must be a non-empty string` };
+    }
+  }
+
+  if (!hasCorrectOption) {
+    return {
+      success: false,
+      error: `${basePath}.options: must contain at least one correct option (isCorrect: true)`
+    };
+  }
+
+  return { success: true };
+}
+
+function validateForwardingTables(
+  tables: unknown,
+  basePath: string
+): { success: true } | { success: false; error: string } {
+  if (!isPlainObject(tables)) {
+    return { success: false, error: `${basePath}: must be an object` };
+  }
+
+  if (tables.macTable !== undefined) {
+    if (!Array.isArray(tables.macTable)) {
+      return { success: false, error: `${basePath}.macTable: must be an array` };
+    }
+    for (let j = 0; j < tables.macTable.length; j++) {
+      const entry = tables.macTable[j];
+      const entryPath = `${basePath}.macTable[${j}]`;
+      if (!isPlainObject(entry)) {
+        return { success: false, error: `${entryPath}: must be an object` };
+      }
+      if (
+        typeof entry.vlan !== 'number' ||
+        !Number.isInteger(entry.vlan) ||
+        entry.vlan < 1 ||
+        entry.vlan > 4094
+      ) {
+        return { success: false, error: `${entryPath}.vlan: must be an integer between 1 and 4094` };
+      }
+      if (typeof entry.macAddress !== 'string' || !isValidMacAddress(entry.macAddress)) {
+        return {
+          success: false,
+          error: `${entryPath}.macAddress: must be a valid MAC address (got "${String(entry.macAddress)}")`
+        };
+      }
+      if (typeof entry.type !== 'string' || !VALID_MAC_TABLE_TYPES.has(entry.type)) {
+        return {
+          success: false,
+          error: `${entryPath}.type: must be one of DYNAMIC, STATIC, STICKY`
+        };
+      }
+      if (typeof entry.port !== 'string' || !entry.port.trim()) {
+        return { success: false, error: `${entryPath}.port: must be a non-empty string` };
+      }
+      if (
+        entry.ageSeconds !== undefined &&
+        (typeof entry.ageSeconds !== 'number' || !Number.isInteger(entry.ageSeconds) || entry.ageSeconds < 0)
+      ) {
+        return { success: false, error: `${entryPath}.ageSeconds: must be a non-negative integer` };
+      }
+    }
+  }
+
+  if (tables.routingTable !== undefined) {
+    if (!Array.isArray(tables.routingTable)) {
+      return { success: false, error: `${basePath}.routingTable: must be an array` };
+    }
+    for (let j = 0; j < tables.routingTable.length; j++) {
+      const entry = tables.routingTable[j];
+      const entryPath = `${basePath}.routingTable[${j}]`;
+      if (!isPlainObject(entry)) {
+        return { success: false, error: `${entryPath}: must be an object` };
+      }
+      if (typeof entry.prefix !== 'string' || !isValidIpv4Cidr(entry.prefix)) {
+        return {
+          success: false,
+          error: `${entryPath}.prefix: must be a valid IPv4 CIDR (got "${String(entry.prefix)}")`
+        };
+      }
+      if (entry.nextHop !== undefined) {
+        const isValidNextHop =
+          typeof entry.nextHop === 'string' &&
+          (isValidIpv4(entry.nextHop) || entry.nextHop.trim().toLowerCase() === 'directly connected');
+        if (!isValidNextHop) {
+          return {
+            success: false,
+            error: `${entryPath}.nextHop: must be a valid IPv4 address or "Directly Connected" (got "${String(entry.nextHop)}")`
+          };
+        }
+      }
+      if (typeof entry.protocol !== 'string' || !VALID_ROUTING_PROTOCOLS.has(entry.protocol)) {
+        return {
+          success: false,
+          error: `${entryPath}.protocol: must be one of C, S, O, B, D, L, STATIC, OSPF, BGP, CONNECTED`
+        };
+      }
+      if (entry.metric !== undefined && typeof entry.metric !== 'string') {
+        return { success: false, error: `${entryPath}.metric: must be a string` };
+      }
+      if (typeof entry.interface !== 'string' || !entry.interface.trim()) {
+        return { success: false, error: `${entryPath}.interface: must be a non-empty string` };
+      }
+      if (entry.isDefaultGateway !== undefined && typeof entry.isDefaultGateway !== 'boolean') {
+        return { success: false, error: `${entryPath}.isDefaultGateway: must be a boolean` };
+      }
+    }
+  }
+
+  if (tables.arpTable !== undefined) {
+    if (!Array.isArray(tables.arpTable)) {
+      return { success: false, error: `${basePath}.arpTable: must be an array` };
+    }
+    for (let j = 0; j < tables.arpTable.length; j++) {
+      const entry = tables.arpTable[j];
+      const entryPath = `${basePath}.arpTable[${j}]`;
+      if (!isPlainObject(entry)) {
+        return { success: false, error: `${entryPath}: must be an object` };
+      }
+      if (typeof entry.ipAddress !== 'string' || !isValidIpv4(entry.ipAddress)) {
+        return {
+          success: false,
+          error: `${entryPath}.ipAddress: must be a valid IPv4 address (got "${String(entry.ipAddress)}")`
+        };
+      }
+      if (typeof entry.state !== 'string' || !VALID_ARP_STATES.has(entry.state)) {
+        return {
+          success: false,
+          error: `${entryPath}.state: must be one of REACHABLE, STALE, STATIC, INCOMPLETE`
+        };
+      }
+      if (entry.state === 'INCOMPLETE') {
+        if (typeof entry.macAddress !== 'string') {
+          return {
+            success: false,
+            error: `${entryPath}.macAddress: must be a string`
+          };
+        }
+      } else if (typeof entry.macAddress !== 'string' || !isValidMacAddress(entry.macAddress)) {
+        return {
+          success: false,
+          error: `${entryPath}.macAddress: must be a valid MAC address (got "${String(entry.macAddress)}")`
+        };
+      }
+      if (typeof entry.interface !== 'string' || !entry.interface.trim()) {
+        return { success: false, error: `${entryPath}.interface: must be a non-empty string` };
+      }
+    }
+  }
+
+  return { success: true };
+}
+
 export function parseLabScenario(input: string | LabScenarioData): ParseResult<LabScenarioData> {
   if (input === null || input === undefined) {
     return { success: false, error: 'Input cannot be null or undefined' };
@@ -106,8 +413,11 @@ export function parseLabScenario(input: string | LabScenarioData): ParseResult<L
         return { success: false, error: `VLAN at index ${i} is missing valid "color"` };
       }
 
-      if (vlanObj.subnet !== undefined && typeof vlanObj.subnet !== 'string') {
-        return { success: false, error: `VLAN at index ${i} "subnet" must be a string` };
+      if (vlanObj.subnet !== undefined && (typeof vlanObj.subnet !== 'string' || !isValidIpv4Cidr(vlanObj.subnet))) {
+        return {
+          success: false,
+          error: `vlans[${i}].subnet: must be a valid IPv4 CIDR (got "${String(vlanObj.subnet)}")`
+        };
       }
 
       if (vlanObj.description !== undefined && typeof vlanObj.description !== 'string') {
@@ -159,25 +469,24 @@ export function parseLabScenario(input: string | LabScenarioData): ParseResult<L
       };
     }
 
-    if (dev.configs !== undefined && !Array.isArray(dev.configs)) {
-      return { success: false, error: `Device "${dev.id}" configs must be an array if provided` };
+    if (dev.configs !== undefined) {
+      const configsRes = validateDeviceConfigs(dev.configs, `devices[${i}].configs`);
+      if (!configsRes.success) {
+        return configsRes;
+      }
     }
 
     if (dev.initialState !== undefined) {
-      if (!Array.isArray(dev.initialState)) {
-        return { success: false, error: `Device "${dev.id}" initialState must be an array if provided` };
+      const stateRes = validateCommandOutputs(dev.initialState, `devices[${i}].initialState`);
+      if (!stateRes.success) {
+        return stateRes;
       }
-      for (let j = 0; j < dev.initialState.length; j++) {
-        const cmd = dev.initialState[j] as Record<string, unknown>;
-        if (typeof cmd !== 'object' || cmd === null) {
-          return { success: false, error: `Device "${dev.id}" initialState at index ${j} must be an object` };
-        }
-        if (typeof cmd.command !== 'string' || !cmd.command.trim()) {
-          return { success: false, error: `Device "${dev.id}" initialState command at index ${j} must be a non-empty string` };
-        }
-        if (typeof cmd.output !== 'string') {
-          return { success: false, error: `Device "${dev.id}" initialState output at index ${j} must be a string` };
-        }
+    }
+
+    if (dev.tables !== undefined) {
+      const tablesRes = validateForwardingTables(dev.tables, `devices[${i}].tables`);
+      if (!tablesRes.success) {
+        return tablesRes;
       }
     }
   }
@@ -227,6 +536,16 @@ export function parseLabScenario(input: string | LabScenarioData): ParseResult<L
       return {
         success: false,
         error: `Link "${link.id}" has invalid cableType "${link.cableType}". Valid types are: ${Array.from(VALID_CABLE_TYPES).join(', ')}`
+      };
+    }
+
+    if (
+      link.status !== undefined &&
+      (typeof link.status !== 'string' || !VALID_LINK_STATUSES.has(link.status))
+    ) {
+      return {
+        success: false,
+        error: `links[${i}].status: must be one of up, down, err-disabled, negotiating (got "${String(link.status)}")`
       };
     }
 
@@ -292,8 +611,10 @@ export function parseLabScenario(input: string | LabScenarioData): ParseResult<L
 function validateStep(
   step: unknown,
   deviceIdSet: Set<string>,
+  linkIdSet: Set<string>,
   i: number,
-  contextLabel: string = 'Step'
+  contextLabel: string = 'Step',
+  stepPath: string = `steps[${i}]`
 ): { success: true } | { success: false; error: string } {
   if (typeof step !== 'object' || step === null) {
     return { success: false, error: `${contextLabel} at index ${i} is not a valid object` };
@@ -317,6 +638,31 @@ function validateStep(
     return { success: false, error: `${contextLabel} at index ${i} references invalid target device: "${stepObj.target}"` };
   }
 
+  if (typeof stepObj.packetLabel !== 'string') {
+    return { success: false, error: `${stepPath}.packetLabel: must be a string` };
+  }
+
+  if (typeof stepObj.result !== 'string' || !VALID_STEP_RESULTS.has(stepObj.result)) {
+    return {
+      success: false,
+      error: `${stepPath}.result: must be "delivered" or "dropped" (got "${String(stepObj.result)}")`
+    };
+  }
+
+  if (typeof stepObj.explanation !== 'string') {
+    return { success: false, error: `${stepPath}.explanation: must be a string` };
+  }
+
+  if (
+    stepObj.newLinkStatus !== undefined &&
+    (typeof stepObj.newLinkStatus !== 'string' || !VALID_LINK_STATUSES.has(stepObj.newLinkStatus))
+  ) {
+    return {
+      success: false,
+      error: `${stepPath}.newLinkStatus: must be one of up, down, err-disabled, negotiating (got "${String(stepObj.newLinkStatus)}")`
+    };
+  }
+
   // Validate optional PDU details block
   if (stepObj.pdu !== undefined) {
     if (typeof stepObj.pdu !== 'object' || stepObj.pdu === null || Array.isArray(stepObj.pdu)) {
@@ -324,6 +670,33 @@ function validateStep(
     }
 
     const pdu = stepObj.pdu as Record<string, unknown>;
+
+    // Validate Layer 1 if provided
+    if (pdu.layer1 !== undefined) {
+      const l1Path = `${stepPath}.pdu.layer1`;
+      if (!isPlainObject(pdu.layer1)) {
+        return { success: false, error: `${l1Path}: must be an object` };
+      }
+      const l1 = pdu.layer1;
+      if (typeof l1.interfacePath !== 'string' || !l1.interfacePath.trim()) {
+        return { success: false, error: `${l1Path}.interfacePath: must be a non-empty string` };
+      }
+      if (typeof l1.physicalStandard !== 'string' || !l1.physicalStandard.trim()) {
+        return { success: false, error: `${l1Path}.physicalStandard: must be a non-empty string` };
+      }
+      if (
+        l1.frameLengthBytes !== undefined &&
+        (typeof l1.frameLengthBytes !== 'number' || !Number.isInteger(l1.frameLengthBytes) || l1.frameLengthBytes < 1)
+      ) {
+        return { success: false, error: `${l1Path}.frameLengthBytes: must be a positive integer` };
+      }
+      if (
+        l1.encapsulationType !== undefined &&
+        (typeof l1.encapsulationType !== 'string' || !l1.encapsulationType.trim())
+      ) {
+        return { success: false, error: `${l1Path}.encapsulationType: must be a non-empty string` };
+      }
+    }
 
     // Validate Layer 2 if provided
     if (pdu.layer2 !== undefined) {
@@ -340,7 +713,10 @@ function validateStep(
       if (typeof l2.etherType !== 'string' || !l2.etherType.trim()) {
         return { success: false, error: `${contextLabel} at index ${i} "pdu.layer2.etherType" must be a non-empty string` };
       }
-      if (l2.vlanId !== undefined && (typeof l2.vlanId !== 'number' || isNaN(l2.vlanId) || l2.vlanId < 0 || l2.vlanId > 4095)) {
+      if (
+        l2.vlanId !== undefined &&
+        (typeof l2.vlanId !== 'number' || !Number.isInteger(l2.vlanId) || l2.vlanId < 0 || l2.vlanId > 4095)
+      ) {
         return { success: false, error: `${contextLabel} at index ${i} "pdu.layer2.vlanId" must be an integer between 0 and 4095` };
       }
     }
@@ -360,7 +736,10 @@ function validateStep(
       if (typeof l3.protocol !== 'string' || !l3.protocol.trim()) {
         return { success: false, error: `${contextLabel} at index ${i} "pdu.layer3.protocol" must be a non-empty string` };
       }
-      if (l3.ttl !== undefined && (typeof l3.ttl !== 'number' || isNaN(l3.ttl) || l3.ttl < 0 || l3.ttl > 255)) {
+      if (
+        l3.ttl !== undefined &&
+        (typeof l3.ttl !== 'number' || !Number.isInteger(l3.ttl) || l3.ttl < 0 || l3.ttl > 255)
+      ) {
         return { success: false, error: `${contextLabel} at index ${i} "pdu.layer3.ttl" must be an integer between 0 and 255` };
       }
     }
@@ -371,10 +750,16 @@ function validateStep(
         return { success: false, error: `${contextLabel} at index ${i} "pdu.layer4" must be an object` };
       }
       const l4 = pdu.layer4 as Record<string, unknown>;
-      if (l4.srcPort !== undefined && (typeof l4.srcPort !== 'number' || isNaN(l4.srcPort) || l4.srcPort < 0 || l4.srcPort > 65535)) {
+      if (
+        l4.srcPort !== undefined &&
+        (typeof l4.srcPort !== 'number' || !Number.isInteger(l4.srcPort) || l4.srcPort < 0 || l4.srcPort > 65535)
+      ) {
         return { success: false, error: `${contextLabel} at index ${i} "pdu.layer4.srcPort" must be an integer between 0 and 65535` };
       }
-      if (l4.dstPort !== undefined && (typeof l4.dstPort !== 'number' || isNaN(l4.dstPort) || l4.dstPort < 0 || l4.dstPort > 65535)) {
+      if (
+        l4.dstPort !== undefined &&
+        (typeof l4.dstPort !== 'number' || !Number.isInteger(l4.dstPort) || l4.dstPort < 0 || l4.dstPort > 65535)
+      ) {
         return { success: false, error: `${contextLabel} at index ${i} "pdu.layer4.dstPort" must be an integer between 0 and 65535` };
       }
       if (l4.flags !== undefined && (!Array.isArray(l4.flags) || !l4.flags.every((f) => typeof f === 'string'))) {
@@ -385,6 +770,38 @@ function validateStep(
       }
       if (l4.payloadSummary !== undefined && typeof l4.payloadSummary !== 'string') {
         return { success: false, error: `${contextLabel} at index ${i} "pdu.layer4.payloadSummary" must be a string` };
+      }
+    }
+
+    // Validate Layer 7 if provided
+    if (pdu.layer7 !== undefined) {
+      const l7Path = `${stepPath}.pdu.layer7`;
+      if (!isPlainObject(pdu.layer7)) {
+        return { success: false, error: `${l7Path}: must be an object` };
+      }
+      const l7 = pdu.layer7;
+      if (typeof l7.protocol !== 'string' || !l7.protocol.trim()) {
+        return { success: false, error: `${l7Path}.protocol: must be a non-empty string` };
+      }
+      if (l7.summary !== undefined && typeof l7.summary !== 'string') {
+        return { success: false, error: `${l7Path}.summary: must be a string` };
+      }
+      if (l7.fields !== undefined) {
+        if (!isPlainObject(l7.fields)) {
+          return { success: false, error: `${l7Path}.fields: must be an object` };
+        }
+        for (const [key, val] of Object.entries(l7.fields)) {
+          const isValidValue =
+            typeof val === 'string' ||
+            (typeof val === 'number' && Number.isFinite(val)) ||
+            typeof val === 'boolean';
+          if (!isValidValue) {
+            return {
+              success: false,
+              error: `${l7Path}.fields.${key}: must be a string, finite number, or boolean`
+            };
+          }
+        }
       }
     }
 
@@ -440,6 +857,40 @@ function validateStep(
     }
   }
 
+  // Validate optional step affectedLinkId
+  if (stepObj.affectedLinkId !== undefined) {
+    if (typeof stepObj.affectedLinkId !== 'string' || !stepObj.affectedLinkId.trim()) {
+      return {
+        success: false,
+        error: `${stepPath}.affectedLinkId: must be a non-empty string`
+      };
+    }
+    if (!linkIdSet.has(stepObj.affectedLinkId)) {
+      return {
+        success: false,
+        error: `${stepPath}.affectedLinkId: references non-existent link id "${stepObj.affectedLinkId}"`
+      };
+    }
+  }
+
+  // Validate optional step matchedRoutePrefix
+  if (stepObj.matchedRoutePrefix !== undefined) {
+    if (typeof stepObj.matchedRoutePrefix !== 'string' || !isValidIpv4Cidr(stepObj.matchedRoutePrefix)) {
+      return {
+        success: false,
+        error: `${stepPath}.matchedRoutePrefix: must be a valid IPv4 CIDR (got "${String(stepObj.matchedRoutePrefix)}")`
+      };
+    }
+  }
+
+  // Validate optional step challenge
+  if (stepObj.challenge !== undefined) {
+    const challengeRes = validateChallenge(stepObj.challenge, `${stepPath}.challenge`);
+    if (!challengeRes.success) {
+      return challengeRes;
+    }
+  }
+
   return { success: true };
 }
 
@@ -460,7 +911,7 @@ function validateStep(
     }
 
     for (let i = 0; i < obj.steps.length; i++) {
-      const stepRes = validateStep(obj.steps[i], deviceIdSet, i, 'Step');
+      const stepRes = validateStep(obj.steps[i], deviceIdSet, linkIdSet, i, 'Step', `steps[${i}]`);
       if (!stepRes.success) {
         return stepRes;
       }
@@ -510,7 +961,14 @@ function validateStep(
       }
 
       for (let s = 0; s < v.steps.length; s++) {
-        const stepRes = validateStep(v.steps[s], deviceIdSet, s, `Variant "${v.id}" step`);
+        const stepRes = validateStep(
+          v.steps[s],
+          deviceIdSet,
+          linkIdSet,
+          s,
+          `Variant "${v.id}" step`,
+          `variants[${i}].steps[${s}]`
+        );
         if (!stepRes.success) {
           return stepRes;
         }
@@ -532,11 +990,32 @@ function validateStep(
               error: `Variant at index ${i} deviceOverrides at index ${d} references invalid deviceId: "${override.deviceId}"`
             };
           }
-          if (override.configs !== undefined && !Array.isArray(override.configs)) {
-            return { success: false, error: `Variant at index ${i} deviceOverrides for "${override.deviceId}" configs must be an array` };
+          if (override.configs !== undefined) {
+            const configsRes = validateDeviceConfigs(
+              override.configs,
+              `variants[${i}].deviceOverrides[${d}].configs`
+            );
+            if (!configsRes.success) {
+              return configsRes;
+            }
           }
-          if (override.initialState !== undefined && !Array.isArray(override.initialState)) {
-            return { success: false, error: `Variant at index ${i} deviceOverrides for "${override.deviceId}" initialState must be an array` };
+          if (override.initialState !== undefined) {
+            const stateRes = validateCommandOutputs(
+              override.initialState,
+              `variants[${i}].deviceOverrides[${d}].initialState`
+            );
+            if (!stateRes.success) {
+              return stateRes;
+            }
+          }
+          if (override.tables !== undefined) {
+            const tablesRes = validateForwardingTables(
+              override.tables,
+              `variants[${i}].deviceOverrides[${d}].tables`
+            );
+            if (!tablesRes.success) {
+              return tablesRes;
+            }
           }
         }
       }
