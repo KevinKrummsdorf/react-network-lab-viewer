@@ -2,9 +2,10 @@ import React, { useState, useMemo } from 'react';
 import {
   NetworkDevice,
   SimulationStep,
-  RoutingTableEntry,
   ArpTableEntry
 } from '../types';
+import { evaluateLpmRoute } from '../utils/routing';
+export { ipMatchesPrefix, evaluateLpmRoute } from '../utils/routing';
 import { SupportedLanguage, translations } from '../i18n/translations';
 import {
   Route,
@@ -23,53 +24,6 @@ export interface ForwardingTablesViewProps {
   activeStep?: SimulationStep;
   language?: SupportedLanguage;
   className?: string;
-}
-
-/**
- * Checks whether an IPv4 address matches a CIDR prefix (e.g. 192.168.10.15 vs 192.168.10.0/24).
- */
-export function ipMatchesPrefix(ip: string, cidr: string): boolean {
-  try {
-    const [network, maskStr] = cidr.split('/');
-    const maskLen = parseInt(maskStr ?? '32', 10);
-    if (maskLen === 0) return true; // Default route 0.0.0.0/0 matches any destination
-
-    const ipParts = ip.split('.').map(Number);
-    const netParts = network.split('.').map(Number);
-    if (ipParts.length !== 4 || netParts.length !== 4) return false;
-
-    const ipNum = ((ipParts[0] << 24) | (ipParts[1] << 16) | (ipParts[2] << 8) | ipParts[3]) >>> 0;
-    const netNum = ((netParts[0] << 24) | (netParts[1] << 16) | (netParts[2] << 8) | netParts[3]) >>> 0;
-    const mask = maskLen === 0 ? 0 : (~0 << (32 - maskLen)) >>> 0;
-
-    return (ipNum & mask) === (netNum & mask);
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Evaluates the Longest Prefix Match (LPM) among a set of routing entries for a destination IP.
- */
-export function evaluateLpmRoute(
-  dstIp: string,
-  routes: RoutingTableEntry[]
-): RoutingTableEntry | null {
-  let bestMatch: RoutingTableEntry | null = null;
-  let maxMaskLen = -1;
-
-  for (const r of routes) {
-    const [, maskStr] = r.prefix.split('/');
-    const maskLen = parseInt(maskStr ?? '32', 10);
-    if (ipMatchesPrefix(dstIp, r.prefix)) {
-      if (maskLen > maxMaskLen) {
-        maxMaskLen = maskLen;
-        bestMatch = r;
-      }
-    }
-  }
-
-  return bestMatch;
 }
 
 export const ForwardingTablesView: React.FC<ForwardingTablesViewProps> = ({

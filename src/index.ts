@@ -11,7 +11,12 @@ export * from './components/ErrorDisplay';
 export * from './components/PduInspector';
 export * from './utils/pduSynthesizer';
 export * from './components/VlanLegendOverlay';
-export * from './components/ForwardingTablesView';
+export {
+  ForwardingTablesView,
+  type ForwardingTableType,
+  type ForwardingTablesViewProps
+} from './components/ForwardingTablesView';
+export * from './utils/routing';
 export * from './components/NetworkLabPlayer';
 export * from './utils/pcapExporter';
 
