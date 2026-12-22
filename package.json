@@ -2,7 +2,12 @@
   "name": "react-network-lab-viewer",
   "version": "1.0.0",
   "description": "Interactive Cisco Packet Tracer topology simulator and PDU inspector for React",
+  "license": "MIT",
   "type": "module",
+  "sideEffects": [
+    "**/*.css",
+    "*.css"
+  ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.es.js",
   "types": "./dist/index.d.ts",
@@ -35,11 +40,13 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "check:publint": "publint",
-    "check:attw": "attw --pack . --exclude-entrypoints ./style.css ./dist/style.css ./schema.json"
+    "check:attw": "attw --pack . --exclude-entrypoints ./style.css ./dist/style.css ./schema.json",
+    "check:bundle": "node scripts/verify-bundle.mjs",
+    "prepublishOnly": "npm run lint && npm run typecheck && npm run test && npm run build && npm run check:bundle"
   },
   "peerDependencies": {
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react": "^18.0.0 || ^19.0.0",
+    "react-dom": "^18.0.0 || ^19.0.0"
   },
   "dependencies": {
     "lucide-react": "^0.475.0"
