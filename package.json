@@ -3,14 +3,19 @@
   "version": "1.0.0",
   "description": "Interactive Cisco Packet Tracer topology simulator and PDU inspector for React",
   "type": "module",
-  "main": "./dist/index.cjs.js",
+  "main": "./dist/index.cjs",
   "module": "./dist/index.es.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.es.js",
-      "require": "./dist/index.cjs.js"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.es.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./style.css": "./dist/style.css",
     "./dist/style.css": "./dist/style.css",
@@ -30,7 +35,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "check:publint": "publint",
-    "check:attw": "attw --pack ."
+    "check:attw": "attw --pack . --exclude-entrypoints ./style.css ./dist/style.css ./schema.json"
   },
   "peerDependencies": {
     "react": "^18.3.1",
